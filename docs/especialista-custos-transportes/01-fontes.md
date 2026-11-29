@@ -58,3 +58,28 @@ O ambiente não tinha buscador web funcional: o backend nativo não executou bus
 | A cada mudança legal | Teto de jornada e DSR (42 h em 16/12/2026; 40 h em 16/12/2027) | 1 |
 | Anual (janeiro) | Faixas do Anexo III e limite do MEI caminhoneiro | 4 |
 | Trimestral | Preço do diesel (parâmetro de custo, não de receita) | 20 |
+
+---
+
+## Rodada 07 — diagnóstico do produto e projeção do pagamento
+
+**Data de acesso das fontes abaixo: 29/11/2026.** Esta rodada não alterou nenhuma faixa de diária. As fontes novas sustentam a correção das retenções na fonte e o calendário do split payment; por isso não há mudança em `referencias-diaria.json`.
+
+| # | Título | Instituição | Ano | URL | Tipo | Confiabilidade | O que sustenta |
+|---|---|---|---|---|---|---|---|
+| 21 | Instrução Normativa RFB nº 1.234, de 11/01/2012 — Anexo I | Receita Federal do Brasil | 2012 | http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=38946 | oficial | alta | Tabela de retenção do IRRF: **transporte de cargas, código 6147, IR 1,2%** (total 5,85% com CSLL/COFINS/PIS, regime da administração pública). **Não existe 1,5% para frete rodoviário de cargas.** Sustenta a correção do IRRF de 1,5% para 1,2% no pagamento a TDE. |
+| 22 | Decreto nº 9.580, de 22/11/2018 (RIR/2018), art. 686, I | Presidência da República (Planalto) | 2018 | https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9580.htm | oficial | alta | IRRF do transportador autônomo (pessoa física): incide sobre **10% do rendimento bruto do transporte de carga**, aplicada a tabela progressiva mensal. Sustenta a correção do IRRF de TAC, que não é 1,5% sobre o frete cheio. |
+| 23 | Lei nº 8.212, de 24/07/1991, art. 28, § 11 | Presidência da República (Planalto) | 1991 | https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm | oficial | alta | Remuneração do contribuinte individual condutor autônomo rodoviário: **20% do valor bruto do frete**. É a base do INSS retido do TAC. Sustenta 11% × 20% = **2,2% do frete**, não 11% do frete. |
+| 24 | Lei nº 8.706, de 14/09/1993, art. 7º, II | Congresso Nacional (Câmara dos Deputados) | 1993 | https://www2.camara.leg.br/legin/fed/lei/1993/lei-8706-14-setembro-1993-374228-publicacaooriginal-1-pl.html | oficial | alta | Contribuição do transportador autônomo ao SEST (1,5%) e ao SENAT (1,0%) sobre o **salário de contribuição previdenciária** — os mesmos 20% do frete. Sustenta 2,5% × 20% = **0,5% do frete**, não 2,5% do frete. |
+| 25 | SEST/SENAT — como funciona a contribuição | SEST/SENAT | 2026 | https://www.sestsenat.org.br/sobre-nos/saiba-como-funciona-a-contribuicao-paga-ao-sest-senat | entidade técnica | alta | Confirma a alíquota de 1,5% (SEST) + 1,0% (SENAT) e a base de 20% do frete para o autônomo que presta serviço a pessoa jurídica. Fonte de apoio independente da lei. |
+| 26 | Receita Federal diz que split payment obrigatório deve começar só em 2028 | G1 / Reuters | 2026 | https://g1.globo.com/economia/noticia/2026/08/30/reforma-tributaria-receita-federal-diz-que-split-payment-obrigatorio-deve-comecar-so-em-2028-entenda.ghtml | imprensa especializada | média-alta | **2027 é ano de adesão facultativa/gradual; a obrigatoriedade entre empresas deve começar em 2028**, condicionada à integração de todos os meios de pagamento. Sustenta retirar "a partir de 2027" como fato e tratar a data como parâmetro. |
+| 27 | Receita Federal e Comitê Gestor do IBS publicam documentação técnica da Plataforma Pública do Split Payment | Ministério da Fazenda / Receita Federal | 2026 | https://www.gov.br/fazenda/pt-br/assuntos/noticias/2026/junho/receita-federal-e-comite-gestor-do-ibs-publicam-documentacao-tecnica-da-plataforma-publica-do-split-payment | oficial | alta | Existência da plataforma e dos manuais de integração; o split é operado por PSPs na liquidação financeira. Fonte oficial do mecanismo, sem fixar 2027 como obrigatório. |
+| 28 | Lei Complementar nº 214, de 16/01/2025, art. 348 | Presidência da República (Planalto) | 2025 | https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm | oficial | alta | Fase de teste de 2026: destaque de CBS/IBS, dispensa de recolhimento para quem cumpre obrigações acessórias e compensação com PIS/COFINS. **O texto não diz literalmente "não gera crédito ao adquirente"**; a leitura de crédito zero é premissa conservadora, não dispositivo expresso. |
+| 29 | Entenda a Reforma Tributária do Consumo | Receita Federal | 2026 | https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria-do-consumo/entenda | oficial | alta | Visão oficial do cronograma e dos tributos; usada para conferir a nomenclatura CBS/IBS e a fase de teste. |
+
+### O que esta rodada não mudou
+
+- **Faixas de diária:** continuam as de `referencias-diaria.json` (3/4 R$ 550–900; toco R$ 860–1.350; truck R$ 1.440–2.200; carreta R$ 2.820–4.300; bitrem R$ 3.820–5.850).
+- **Dias faturáveis e calendário:** 22 base, 20 conservador, 24 otimista; 253 dias úteis em 2026 e 255 em 2027.
+- **Piso ANTT:** referência de 16/07/2026. Não foi localizada, nesta rodada, tabela posterior; a revisão é anual, e o produto deve continuar versionando a data da tabela usada.
+- **EC 141/2026:** o marco de 16/12/2026 ainda **não passou** em 29/11/2026. Falta menos de um mês; o produto deve tratar a data como virada, não como texto fixo.

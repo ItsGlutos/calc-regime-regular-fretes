@@ -112,8 +112,12 @@ public final class CtePagamentoInput implements SerializationVisibility {
     @Schema(description = "Alíquota de ISS (%) para operação municipal", example = "5.00")
     private BigDecimal aliquotaIss;
 
-    @Schema(description = "Alíquota de IRRF (%)", example = "1.50")
+    @Schema(description = "Alíquota de IRRF (%) para transportador empresa; ignorada no autônomo, que usa a tabela progressiva",
+            example = "1.20")
     private BigDecimal aliquotaIrrf;
+
+    @Schema(description = "Base tributável de IRRF já formada por outros pagamentos ao mesmo autônomo no mês")
+    private BigDecimal irrfBaseAcumulada;
 
     @Schema(description = "Alíquota de INSS retido (%)", example = "11.00")
     private BigDecimal aliquotaInss;

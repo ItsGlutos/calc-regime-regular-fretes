@@ -55,9 +55,6 @@ public class CtePagamentoService {
     public static final int ANO_FINAL_CTE = 2034;
 
     private static final BigDecimal CEM = new BigDecimal("100");
-    private static final BigDecimal ALIQUOTA_IRRF = new BigDecimal("1.50");
-    private static final BigDecimal ALIQUOTA_INSS = new BigDecimal("11.00");
-    private static final BigDecimal ALIQUOTA_SEST_SENAT = new BigDecimal("2.50");
     private static final int ESCOPO_CALCULO = 6;
     private static final NumberFormat MOEDA_BR = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR"));
     private static final DateTimeFormatter DATA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -67,6 +64,7 @@ public class CtePagamentoService {
     private final IcmsInterestadualService icmsInterestadualService;
     private final FreteCatalogoService freteCatalogoService;
     private final VersaoBaseDadosService versaoBaseDadosService;
+    private final RetencaoCteService retencaoCteService;
 
     /**
      * Monta o exemplo de CT-e de novembro de 2026 usado como demonstração.
@@ -214,41 +212,18 @@ public class CtePagamentoService {
         final BigDecimal custoNaoRecuperavel = escala2(
             totalTributos.subtract(creditoTotal).subtract(destaqueCompensavel));
 
-        final boolean reterIrrf = entrada.getReterIrrf() != null
-            ? Boolean.TRUE.equals(entrada.getReterIrrf())
-            : transportador.isRetemIrrf();
-        final boolean reterInss = entrada.getReterInss() != null
-            ? Boolean.TRUE.equals(entrada.getReterInss())
-            : transportador.isRetemInss();
-        final boolean reterSestSenat = entrada.getReterSestSenat() != null
-            ? Boolean.TRUE.equals(entrada.getReterSestSenat())
-            : transportador.isRetemSestSenat();
-
-        final List<RetencaoCte> retencoes = new ArrayList<>();
-        if (reterIrrf) {
-            retencoes.add(retencao("IRRF", "IRRF sobre o frete", base,
-                defaultSeNulo(entrada.getAliquotaIrrf(), ALIQUOTA_IRRF),
-                "IN RFB nº 1.234/2012 — 1,5% sobre o valor do transporte de cargas.",
-                "Pagadora — DARF"));
-        }
-        if (reterInss) {
-            retencoes.add(retencao("INSS", "INSS retido (contribuinte individual)", base,
-                defaultSeNulo(entrada.getAliquotaInss(), ALIQUOTA_INSS),
-                "Lei 8.212/1991, art. 31 — 11% sobre o valor bruto da nota.",
-                "Pagadora — DCTFWeb"));
-        }
-        if (reterSestSenat) {
-            retencoes.add(retencao("SEST_SENAT", "SEST/SENAT", base,
-                defaultSeNulo(entrada.getAliquotaSestSenat(), ALIQUOTA_SEST_SENAT),
-                "Lei 8.706/1993 — 2,5% (SEST 1,5% + SENAT 1,0%) sobre a remuneração do transporte.",
-                "Pagadora — DARF"));
-        }
+        final List<RetencaoCte> retencoes = retencaoCteService.calcular(base, transportador,
+            entrada.getReterIrrf(), entrada.getReterInss(), entrada.getReterSestSenat(),
+            entrada.getIrrfBaseAcumulada(), entrada.getAliquotaIrrf(), entrada.getAliquotaInss(),
+            entrada.getAliquotaSestSenat());
 
         final BigDecimal totalRetencoes = escala2(retencoes.stream()
             .map(RetencaoCte::getValor)
             .reduce(ZERO, BigDecimal::add));
 
         final BigDecimal liquidoTransportador = escala2(base.subtract(totalRetencoes));
+        final BigDecimal caixaTransportador = escala2(liquidoTransportador.add(valePedagio));
+        final BigDecimal caixaFisco = totalRetencoes;
         final String chaveAcesso = chaveAcesso(entrada, emissao, ufOrigem);
 
         return CtePagamentoOutput.builder()
@@ -293,6 +268,8 @@ public class CtePagamentoService {
                 .percentualCustoNaoRecuperavel(percentualDeTotal(custoNaoRecuperavel, base))
                 .totalRetencoes(totalRetencoes)
                 .liquidoTransportador(liquidoTransportador)
+                .caixaTransportador(caixaTransportador)
+                .caixaFisco(caixaFisco)
                 .comparativo(comparativo(base, ufOrigem, ufDestino, municipio, nbs, tipo, regimePis,
                     regimePagadora, aliquotaIcms, aliquotaIss, totalRetencoes))
                 .conferencias(conferencias(chaveAcesso, base, ano, faseTeste, ibsCbs, ufOrigem, ufDestino,
@@ -635,36 +612,22 @@ public class CtePagamentoService {
         }
         premissas.add("Transportador " + transportador.getRotulo() + ": "
             + (transportador == TipoTransportador.TAC
-                ? "além do IRRF, a pagadora retém INSS de 11% e SEST/SENAT de 2,5%."
-                : "a pagadora retém apenas o IRRF de 1,5%; INSS e SEST/SENAT são recolhidos pela transportadora."));
+                ? "IRRF pela tabela progressiva sobre 10% do frete, INSS de 11% e SEST/SENAT de 2,5% sobre 20% do frete."
+                : "a pagadora retém apenas o IRRF de 1,2%; INSS e SEST/SENAT são recolhidos pela transportadora."));
         premissas.add("Pagadora no " + regimePagadora.getRotulo() + ": "
             + (regimePagadora.isAproveitaCredito()
                 ? "aproveita ICMS e PIS/COFINS em 2026 e IBS/CBS a partir de 2027."
                 : "não aproveita crédito, de modo que a carga embutida vira custo."));
         premissas.add("PIS/COFINS do transportador no regime " + regimePis.getRotulo().toLowerCase()
             + " (" + formatar(regimePis.getAliquotaTotal()) + "% sobre o frete).");
-        premissas.add("Retenções calculadas sobre o valor total da prestação, sem considerar dispensas por valor "
-            + "mínimo nem benefícios previstos em convenção coletiva.");
+        premissas.add("IRRF de empresa a 1,2% sobre o frete; IRRF de autônomo pela tabela progressiva mensal sobre "
+            + "10% do frete; INSS e SEST/SENAT sobre 20% do frete. Retenção de IRRF abaixo de R$ 10,00 é dispensada.");
         premissas.add("Não estão modelados ICMS de 4% para importados (Resolução nº 13/2012), FECP, pedágio "
             + "dentro da base do ICMS nem créditos de entradas da pagadora.");
         premissas.add("O split payment é tratado como segregação do IBS/CBS no momento do pagamento a partir de "
             + "2027, conforme a regulamentação da LC 214/2025.");
 
         return premissas;
-    }
-
-    private RetencaoCte retencao(String codigo, String nome, BigDecimal base, BigDecimal aliquota,
-            String fundamento, String recolhimento) {
-
-        return RetencaoCte.builder()
-                .codigo(codigo)
-                .nome(nome)
-                .baseCalculo(base)
-                .aliquota(aliquota)
-                .valor(percentualDe(base, aliquota))
-                .fundamento(fundamento)
-                .recolhimento(recolhimento)
-                .build();
     }
 
     /**

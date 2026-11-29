@@ -1,5 +1,20 @@
 // Testes de contrato do simulador de frete (executado contra a aplicação local).
+import assert from 'node:assert/strict';
+
 const BASE = 'http://localhost:8080/api/calculadora/frete';
+
+const falhas = [];
+
+/** Roda uma checagem e acumula a falha em vez de interromper a bateria. */
+function verificar(rotulo, fn) {
+  try {
+    fn();
+    console.log('OK    ' + rotulo);
+  } catch (e) {
+    falhas.push(rotulo + ': ' + e.message);
+    console.log('FALHA ' + rotulo + ' · ' + e.message);
+  }
+}
 
 async function postar(corpo) {
   const resposta = await fetch(BASE + '/projecao', {
@@ -155,6 +170,47 @@ function resumir(rotulo, resultado) {
   console.log('26 data fora da cobertura: HTTP', dataInvalida.status, '·', dataInvalida.json?.detail || '');
   const baseZero = await pagar({ fretePeso: 0, freteValor: 0 });
   console.log('27 base zero: HTTP', baseZero.status, '·', baseZero.json?.detail || '');
+
+  /* --------------------------------------------------------- asserções */
+
+  const doAno = (ano) => mensal.json.anos.find((a) => a.ano === ano);
+  verificar('2026: carga efetiva de 16,25%', () =>
+    assert.equal(Number(doAno(2026).percentualTotal), 16.25));
+  verificar('2027: carga efetiva de 15,50%', () =>
+    assert.equal(Number(doAno(2027).percentualTotal), 15.5));
+  verificar('2033: carga efetiva de 27,00%', () =>
+    assert.equal(Number(doAno(2033).percentualTotal), 27));
+  verificar('exemplo TDE: IRRF de 71,46', () =>
+    assert.equal(Number(r.totalRetencoes), 71.46));
+  verificar('exemplo TDE: líquido de 5.883,54', () =>
+    assert.equal(Number(r.liquidoTransportador), 5883.54));
+  verificar('TAC: retenções de 160,79', () =>
+    assert.equal(Number(tac.json.totalRetencoes), 160.79));
+  verificar('TAC: líquido de 5.794,21', () =>
+    assert.equal(Number(tac.json.liquidoTransportador), 5794.21));
+  verificar('TAC: INSS de 131,01 sobre 20% do frete', () => {
+    const inss = tac.json.retencoes.find((x) => x.codigo === 'INSS');
+    assert.equal(Number(inss.baseCalculo), 1191);
+    assert.equal(Number(inss.valor), 131.01);
+  });
+  verificar('TAC: SEST/SENAT de 29,78 sobre 20% do frete', () => {
+    const sest = tac.json.retencoes.find((x) => x.codigo === 'SEST_SENAT');
+    assert.equal(Number(sest.baseCalculo), 1191);
+    assert.equal(Number(sest.valor), 29.78);
+  });
+  verificar('CT-e: caixa do transportador + Fisco fecha o desembolso', () =>
+    assert.equal(
+      Number((Number(tac.json.caixaTransportador) + Number(tac.json.caixaFisco)).toFixed(2)),
+      Number(tac.json.desembolsoTotal)
+    ));
+
+  if (falhas.length > 0) {
+    console.error('\n' + falhas.length + ' verificação(ões) falharam:');
+    falhas.forEach((falha) => console.error(' - ' + falha));
+    process.exitCode = 1;
+  } else {
+    console.log('\nTodas as verificações passaram.');
+  }
 
   /* --------------------------------------------------------------- produto */
 

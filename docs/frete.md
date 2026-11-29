@@ -319,20 +319,24 @@ Por isso o simulador separa três coisas que costumam ser confundidas:
 | Linha | Valor |
 |---|---|
 | Valor da prestação | 5.955,00 |
-| (−) IRRF 1,5% | −89,33 |
-| **(=) Líquido ao transportador** | **5.865,67** |
+| (−) IRRF 1,2% | −71,46 |
+| **(=) Líquido ao transportador** | **5.883,54** |
 | (+) Vale-pedágio antecipado | 320,00 |
+| **(=) Caixa do transportador** | **6.203,54** |
+| (+) Retenção recolhida pela pagadora | 71,46 |
 | **(=) Desembolso da pagadora** | **6.275,00** |
 
 ### Retenções por tipo de transportador
 
-| Retenção | TDE (empresa) | TAC (autônomo) | Base |
+| Retenção | TDE / Simples / MEI (PJ) | TAC (autônomo) | Base |
 |---|---|---|---|
-| IRRF 1,5% | sim | sim | IN RFB nº 1.234/2012 |
-| INSS 11% | não (recolhe sobre a folha) | sim | Lei 8.212/1991, art. 31 |
-| SEST/SENAT 2,5% | não (recolhe como empresa) | sim | Lei 8.706/1993 |
+| IRRF | 1,2% sobre o frete | tabela progressiva sobre 10% do frete | IN RFB nº 1.234/2012; Decreto nº 9.580/2018, art. 686, I |
+| INSS 11% | não (recolhe sobre a folha) | sim, sobre 20% do frete | Lei 8.212/1991, art. 28, § 11 |
+| SEST/SENAT 2,5% | não (recolhe como empresa) | sim, sobre 20% do frete | Lei 8.706/1993, art. 7º, II |
 
-Com TAC, o líquido do exemplo cai para R$ 5.061,74 (retenções de R$ 893,26).
+Com TAC, o líquido do exemplo cai para R$ 5.794,21 (retenções de R$ 160,79: INSS de R$ 131,01 e
+SEST/SENAT de R$ 29,78; o IRRF é dispensado porque a base de R$ 595,50 está abaixo da primeira faixa).
+Retenção de IRRF inferior a R$ 10,00 também é dispensada.
 
 ### O mesmo CT-e nos próximos anos
 

@@ -31,8 +31,11 @@ public final class RetencaoCte implements SerializationVisibility {
     @Schema(description = "Alíquota aplicada (%)", example = "1.50")
     private BigDecimal aliquota;
 
-    @Schema(description = "Valor retido", example = "89.33")
+    @Schema(description = "Valor retido", example = "71.46")
     private BigDecimal valor;
+
+    @Schema(description = "Retenção dispensada por valor mínimo", example = "false")
+    private Boolean dispensa;
 
     @Schema(description = "Fundamento normativo")
     private String fundamento;

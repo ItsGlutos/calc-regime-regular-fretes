@@ -90,3 +90,33 @@ A carga tributária muda em 2027 (PIS/COFINS sai, CBS entra) e em 2033 (regime p
 5. **Ler a série do diesel da ANP** para transformar o custo variável em default atualizado em vez de parâmetro manual.
 
 Nenhum desses cinco itens muda a **estrutura** do modelo — muda a precisão dos números dentro dela. É por isso que a estrutura pode ser implementada agora e os números calibrados depois.
+
+---
+
+## 7. Rodada 07 — retenções, split e crédito de 2026 (29/11/2026)
+
+Esta seção não revisa as faixas de diária. Ela confronta o que o repositório calcula no **pagamento do CT-e** com a norma publicada. As cinco primeiras linhas são divergências maiores que 20% e mudam o valor pago ao transportador; as três últimas são pontos qualitativos que também afetam a leitura.
+
+| # | Item | Fonte A (repositório) | Fonte B (norma) | Divergência | Adotado | Por quê |
+|---|---|---|---|---|---|---|
+| 1 | **IRRF de TDE (empresa)** | 1,5% sobre o frete (`CtePagamentoService.java:58`; `docs/frete.md:322`) | **1,2%** (IN RFB 1.234/2012, Anexo I, código 6147) | **+25,0%** | **1,2%** | A tabela oficial do IRRF para transporte de cargas é 1,2%; 1,5% é alíquota de serviços profissionais. O erro de 0,3 p.p. sobre R$ 5.955,00 é R$ 17,87 por CT-e. |
+| 2 | **INSS de TAC** | 11% sobre o frete cheio (`CtePagamentoService.java:59, 235-236`) | **11% sobre 20% do frete** (Lei 8.212/1991, art. 28, § 11) | **+400%** (11% vs 2,2%) | **2,2% do frete** | A base do contribuinte individual é 20% do frete; 11% sobre o frete cheio multiplica a retenção por cinco. No exemplo de R$ 5.955,00: R$ 655,05 em vez de R$ 131,01. |
+| 3 | **SEST/SENAT de TAC** | 2,5% sobre o frete cheio (`CtePagamentoService.java:60, 241-242`) | **2,5% sobre 20% do frete** (Lei 8.706/1993, art. 7º, II) | **+400%** (2,5% vs 0,5%) | **0,5% do frete** | A contribuição incide sobre o salário de contribuição previdenciário, os mesmos 20%. No exemplo: R$ 148,88 em vez de R$ 29,78. |
+| 4 | **IRRF de TAC** | 1,5% flat sobre o frete (`CtePagamentoService.java:229-230`) | **10% do frete como base, tabela progressiva** (Decreto 9.580/2018, art. 686, I) | não comparável | **tabela progressiva sobre 10%** | No exemplo de R$ 5.955,00, a base é R$ 595,50 e o IRRF é **zero** (abaixo da primeira faixa). O app retém R$ 89,33. |
+| 5 | **Total de retenções de TAC** | R$ 893,26 (15,0% do frete) | **R$ 160,79 (2,7%)** | **+455%** | **R$ 160,79** | Soma das três correções. O líquido ao transportador passa de R$ 5.061,74 para **R$ 5.794,21**; a diferença é R$ 732,47 por CT-e. |
+| 6 | **Split payment** | "a partir de 2027 segrega" (`docs/frete.md:352`; `CtePagamentoService.java:500, 650`) | **2028 obrigatório entre empresas; 2027 facultativo/gradual** (RFB, ago/2026) | divergência de **data**, não de percentual | **parâmetro**, default 2028 | A LC 214/2025 não fixa a data; o art. 35, §§ 1º e 2º, prevê implantação gradual por ato conjunto. Tratar 2027 como fato superestima a segregação no primeiro ano. |
+| 7 | **Carga de 2026** | 16,25% no Node (`server.js:1135`, `totalEfetivo`) | 17,25% no CT-e Java (`CtePagamentoService`, `totalTributos`) | **+6,15%** | **explicar as duas** | 16,25% é a carga **efetiva** (o 1% é compensado); 17,25% é a carga **destacada** no documento. O produto não pode chamar as duas de "carga" sem qualificar. |
+| 8 | **Crédito de CBS/IBS em 2026** | 0% e texto "não gera crédito" (`domain.js:480-488`) | art. 348 não diz isso literalmente; o art. 47 condiciona o crédito à extinção do débito | **1,0 p.p.** | **0% como premissa conservadora** | Manter o zero, mas trocar o texto afirmativo por "premissa: não apropriar em 2026" e registrar a controvérsia. Se o crédito for admitido, o custo de 2026 cai 1 p.p. |
+
+### 7.1 O que isso significa para o produto
+
+- **Não prometer "retenção correta"** enquanto as bases 20% e 10% não estiverem implementadas e testadas.
+- **Não usar 2027 como data certa do split**; expor `splitPayment` como parâmetro e mostrar o efeito no caixa, não no total.
+- **Separar "carga destacada" de "carga efetiva"** em toda a interface; hoje o Node e o CT-e Java respondem números diferentes para 2026.
+- **Tratar a matriz de retenções como incompleta**: faltam MEI, Simples, cooperativas, dispensas por valor (R$ 10,00 de IRRF), convenção coletiva e acumulação mensal do TAC.
+
+### 7.2 O que foi mantido
+
+- Faixas de diária, dias faturáveis, calendário, piso ANTT e limite do MEI **não mudaram**.
+- `referencias-diaria.json` **não foi alterado** nesta rodada: nenhum número de diária mudou.
+- A conclusão de `docs/especialista-fiscal/01-validacao.md` sobre a **data do split** (não há data legal) é confirmada; a conclusão sobre **IRRF 1,5% "confere"** é **corrigida** por esta rodada.

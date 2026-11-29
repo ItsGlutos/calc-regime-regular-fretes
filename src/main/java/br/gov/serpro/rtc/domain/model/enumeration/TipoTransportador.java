@@ -6,15 +6,18 @@ import br.gov.serpro.rtc.domain.service.exception.CampoInvalidoException;
  * Tipo de transportador contratado, que define quais retenções a empresa
  * pagadora pratica no pagamento do frete.
  *
- * <p>A empresa de transporte (TDE) recolhe as contribuições sobre a própria
- * folha e emite o CT-e com o IRRF retido pelo tomador. O transportador autônomo
- * de cargas (TAC) sofre, além do IRRF, a retenção previdenciária e o desconto
- * das contribuições do SEST/SENAT pela empresa contratante.</p>
+ * <p>A empresa de transporte (TDE), inclusive a optante do Simples e o MEI,
+ * recolhe as contribuições sobre a própria folha e emite o CT-e com o IRRF
+ * retido pelo tomador. O transportador autônomo de cargas (TAC) sofre, além do
+ * IRRF, a retenção previdenciária e o desconto das contribuições do SEST/SENAT
+ * pela empresa contratante.</p>
  */
 public enum TipoTransportador {
 
     TDE("Empresa de transporte (TDE)", true, false, false),
-    TAC("Transportador autônomo (TAC)", true, true, true);
+    TAC("Transportador autônomo (TAC)", true, true, true),
+    SIMPLES("Transportador optante do Simples Nacional", true, false, false),
+    MEI("Microempreendedor individual (MEI)", true, false, false);
 
     private final String rotulo;
     private final boolean retemIrrf;
@@ -52,7 +55,7 @@ public enum TipoTransportador {
             return valueOf(valor.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new CampoInvalidoException(
-                "Tipo de transportador inválido: " + valor + ". Valores aceitos: TDE, TAC.");
+                "Tipo de transportador inválido: " + valor + ". Valores aceitos: TDE, TAC, SIMPLES, MEI.");
         }
     }
 

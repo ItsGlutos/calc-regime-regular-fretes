@@ -138,8 +138,14 @@ public final class CtePagamentoOutput implements SerializationVisibility {
     @Schema(description = "Total de retenções", example = "89.33")
     private BigDecimal totalRetencoes;
 
-    @Schema(description = "Valor líquido pago ao transportador", example = "5865.67")
+    @Schema(description = "Valor líquido pago ao transportador", example = "5883.54")
     private BigDecimal liquidoTransportador;
+
+    @Schema(description = "Caixa recebido pelo transportador, incluindo o vale-pedágio antecipado", example = "6203.54")
+    private BigDecimal caixaTransportador;
+
+    @Schema(description = "Valor recolhido ao Fisco pela pagadora (retenções; o split entra a partir de 2028)", example = "71.46")
+    private BigDecimal caixaFisco;
 
     @Schema(description = "O mesmo documento nos próximos anos da transição")
     private List<AnoComparativoCte> comparativo;
