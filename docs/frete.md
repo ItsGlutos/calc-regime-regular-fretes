@@ -924,3 +924,31 @@ Aceite (66.500,00, 19 dias, SP → BA, B2B):
 O custo do Lucro Real com 50% é 61.096,87. O Presumido de 2027 credita **15,5%** (ICMS 7% +
 CBS/IBS 8,5%), não 7,0% — correção do AUD-008. O Simples com `creditaCbsIbsSimples` credita
 5.652,50 em 2027.
+
+### Interface do norte (N8)
+
+A página inicial passou a ser **Diferença vs. hoje**, não o custo absoluto:
+
+| Elemento | Conteúdo | Fonte |
+|---|---|---|
+| `#heroLabel` | “Diferença vs. hoje · {mês} de {ano}” | `anos[].delta` |
+| `#heroValue` | `+R$ 525,00` ou `−R$ 7.525,00` | `delta.custo` |
+| `#heroMeta` | “Hoje R$ … · Cenário R$ … · {dias} úteis” | baseline + linha |
+| `#deltaCusto` / `#deltaCaixa` / `#deltaCredito` | os três deltas, com sinal | `delta.*` |
+| `#recomendacao` | ação com valor e data | `recomendacoes[]` |
+| `#serieChart` / `#serieTable` | 8 anos, ΔCusto/ΔCaixa/ΔCrédito/preço-teto | `anos[]` |
+
+O hero mostra o delta **com sinal**; positivo é custo maior (laranja), negativo é custo menor
+(verde). O absoluto aparece ao lado, em “Hoje” e “Cenário”. O crédito e o caixa ficam em cartões
+próprios. A recomendação usa o primeiro item de `recomendacoes[]`; se o texto não tiver prazo, a UI
+prefixa “Até {data}”.
+
+A navegação “Calculadora” virou “Norte” (as 4 abas continuam). O formulário ganhou
+`regimePagadora` com os quatro regimes e o campo “Operações tributadas (%)”, que também alimenta o
+cálculo antigo (`/api/perfis/calcular`). O rodapé passou a dizer “não substitui a apuração fiscal” e
+o Comparador deixou de falar em “custo real”.
+
+Aceite (novembro/2027, 3.500/dia, 20 dias, Lucro Real): hero `+R$ 525,00`; caixa `R$ 0,00`;
+crédito `−R$ 525,00`; recomendação com “até” e “31/12/2026”; 8 barras e 8 linhas na série. Em 2033:
+hero `−R$ 7.525,00` e recomendação `PAGAR_ATE` com “2033-01-01”. Nenhuma tela mostra “custo real”,
+“crédito garantido” ou “split a partir de 2027”.

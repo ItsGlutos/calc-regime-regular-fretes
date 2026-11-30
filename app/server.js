@@ -1779,13 +1779,17 @@ async function contextoDoPerfil(entrada) {
     throw new HttpError(400, 'Tipo de operação inválido. Use B2B ou B2C.')
   }
 
+  const proporcaoTributada = Number.isFinite(Number(entrada?.proporcaoTributada))
+    ? Math.max(0, Math.min(100, Number(entrada.proporcaoTributada)))
+    : 100
+
   const ano = anoDoPerfil(entrada?.ano)
   const mes = mesDoPerfil(entrada?.mes)
   // Em B2C não há crédito e o motor não é necessário: o perfil abre mesmo offline.
   const taxas =
     tipoOperacao === 'B2C' ? TAXAS_ZERADAS : await taxasDaRotaPerfil(perfil)
 
-  return { perfil, regimePagadora, tipoOperacao, ano, mes, mesAtual: new Date().getMonth() + 1, taxas }
+  return { perfil, regimePagadora, tipoOperacao, ano, mes, mesAtual: new Date().getMonth() + 1, taxas, proporcaoTributada }
 }
 
 async function detalharPerfil(entrada) {
@@ -1798,6 +1802,7 @@ async function detalharPerfil(entrada) {
     anoHoje: anoCorrente(),
     mesReferencia: contexto.mes,
     mesAtual: contexto.mesAtual,
+    proporcaoTributada: contexto.proporcaoTributada,
   })
 
   return {
@@ -1821,6 +1826,10 @@ async function compararPerfis(entrada) {
   if (tipoForcado && !['B2B', 'B2C'].includes(tipoForcado)) {
     throw new HttpError(400, 'Tipo de operação inválido. Use B2B ou B2C.')
   }
+
+  const proporcaoTributada = Number.isFinite(Number(entrada?.proporcaoTributada))
+    ? Math.max(0, Math.min(100, Number(entrada.proporcaoTributada)))
+    : 100
 
   const ids = Array.isArray(entrada?.ids) ? entrada.ids.map(String) : null
   const todos = await todosOsPerfis()
@@ -1846,6 +1855,7 @@ async function compararPerfis(entrada) {
         anoHoje: anoCorrente(),
         mesReferencia: mes,
         mesAtual: new Date().getMonth() + 1,
+        proporcaoTributada,
       })
       const base = detalhe.anos.find((item) => item.ano === ano) ?? detalhe.anos[0]
       return {

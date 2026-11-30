@@ -571,3 +571,520 @@ body {
     padding-bottom: 18px;
   }
 }
+
+/* ==========================================================================
+   Correção de leitura, toque e mobile — 27/11/2026
+   Mantém a paleta, Sora/Plex/Mono, hairlines e barras. Sobe o piso
+   tipográfico, dá área de toque às ações, resolve o resultado obsoleto
+   e põe o formulário antes do gráfico no celular.
+   ========================================================================== */
+
+.fl-root {
+  --panel-raised: #101925;
+  --rule-soft: #3A4757;
+  --rule-strong: #26303F;
+  --rule-mid: #2A3646;
+  --track: #1B2432;
+  --field-rule: #52627A;
+  --ink-soft: #E4EAF3;
+  --sunken: #0B1119;
+}
+
+.app-topbar {
+  background: var(--ground);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.h1 {
+  margin: 0;
+}
+
+.brand {
+  min-height: 44px;
+  align-items: center;
+}
+.crumb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.brand-sub { font-size: 12px; }
+.nav-num { font-size: 11px; }
+.side-label { font-size: 11px; letter-spacing: .12em; }
+.scenario-meta { font-size: 12px; }
+.engine-note { font-size: 12px; }
+
+.scenario-edit,
+.engine-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  font-size: 11px;
+  color: var(--silver);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.scenario-edit { margin-top: 4px; }
+.engine-link { margin-top: 6px; }
+.scenario-edit:hover,
+.engine-link:hover { color: var(--text); text-decoration-color: var(--accent); }
+
+.page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 0 0;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .03em;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.page-meta::before {
+  content: "";
+  width: 24px;
+  height: 1px;
+  flex: none;
+  background: var(--accent);
+}
+.page-meta.is-stale #resultadoEstado { color: var(--silver); }
+
+.page-meta-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.page-meta-action:hover { color: var(--text); }
+
+.hero-meta { font-size: 12px; }
+.hero-insight { display: none; }
+
+.comp-top { font-size: 11px; letter-spacing: .03em; }
+.breakdown { margin-top: 14px; }
+.breakdown dt { font-size: 11px; }
+.breakdown dd { font-size: 13px; }
+
+.chart-note { font-size: 12px; }
+.legend { font-size: 11px; }
+.axis { font-size: 11px; }
+.bar-label { font-size: 11px; text-transform: none; }
+.chart-insight p { font-size: 13px; }
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  font-size: 11px;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.text-link:hover { text-decoration-color: var(--accent); }
+
+.form-head { align-items: center; margin-bottom: 16px; }
+.form-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.form-hint { font-size: 11px; letter-spacing: .02em; text-transform: none; }
+.field > label,
+.field-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--silver);
+}
+.hint { font-size: 11px; }
+.optional { font-size: 11px; }
+.select-wrap { color: var(--muted); }
+.select { font-size: 14px; }
+.cta { margin-top: 8px; font-size: 14px; }
+.form-note { font-size: 12px; }
+.form-erro { font-size: 12px; }
+.prem { margin-top: 8px; }
+.prem summary { min-height: 44px; font-size: 12px; }
+.prem summary em { font-size: 11px; }
+.form-actions { margin-top: 16px; gap: 20px; }
+
+.text-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  font-size: 11px;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.text-btn:hover { text-decoration-color: var(--accent); }
+.text-btn--perigo { color: var(--muted); }
+.text-btn--perigo:hover { color: var(--accent); }
+
+.footer { font-size: 11px; }
+
+.h-kicker { font-size: 11px; }
+.h-note { font-size: 13px; }
+.rate-axis { font-size: 11px; }
+.rate-bar .val { font-size: 11px; }
+.rate-bar .yr { font-size: 11px; }
+
+.table-note { font-size: 11px; }
+.data thead th {
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+.data tbody th { font-size: 13px; }
+.data tbody td { font-size: 13px; }
+.insight-line { font-size: 13px; }
+
+.comp-legend { font-size: 11px; }
+.comp-sub { font-size: 12px; }
+.best { padding: 4px 8px; font-size: 11px; }
+.comp-delta { font-size: 11px; }
+
+.receipt-tag { font-size: 11px; }
+.receipt-sub { font-size: 12px; }
+.rec-line dt { font-size: 13px; }
+.rec-line dd { font-size: 14px; }
+.tax-rate { font-size: 11px; }
+.rec-label { font-size: 11px; }
+.rec-note { font-size: 11px; }
+.premise-line dt { font-size: 11px; }
+.premise-line dd { font-size: 13px; }
+.mem-alert { font-size: 12px; }
+.mem-base { font-size: 11px; }
+
+.step dt { font-size: 11px; }
+.step p { font-size: 11px; }
+.raw__meta { font-size: 11px; }
+.raw > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 11px;
+}
+.raw pre { font-size: 11px; }
+.raw__bar { font-size: 11px; }
+.raw__bar .ghost { min-height: 44px; }
+.mem-raw > summary { min-height: 44px; font-size: 12px; }
+
+.callout { font-size: 13px; }
+.loading-block { font-size: 13px; }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.m-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.m-export {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--silver);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-soft);
+  text-underline-offset: 4px;
+}
+.m-export:hover { color: var(--text); }
+.m-date { font-size: 11px; }
+.m-tab { font-size: 11px; }
+
+/* Horizonte mobile: um componente no lugar de gráfico + tabela. */
+.h-marcos { display: none; }
+.h-marcos-legend {
+  margin: 10px 0 0;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.marco-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.marco-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.marco-year {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.marco-val {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 17px;
+  letter-spacing: -.02em;
+  color: var(--text);
+}
+.marco-track {
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--track);
+}
+.marco-fill {
+  height: 100%;
+  border-radius: 1px;
+  background: var(--silver);
+}
+.marco-row.is-start .marco-fill { background: var(--ink-soft); }
+.marco-row.is-final .marco-val { color: var(--accent); }
+.marco-row.is-final .marco-fill { background: var(--accent); }
+.marco-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.marco-meta b { font-weight: 400; color: var(--silver); }
+.marco-row.is-final .marco-meta b,
+.marco-row.is-final .marco-meta .delta { color: var(--accent); }
+
+@media (max-width: 640px) {
+  .calc-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    margin-top: 24px;
+  }
+
+  .form {
+    order: 1;
+    border-top: 0;
+    border-left: 0;
+    padding-top: 0;
+    padding-left: 0;
+  }
+
+  .chart-block {
+    order: 2;
+    margin-top: 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .page-meta { margin-top: 10px; }
+
+  .hero-insight {
+    display: block;
+    margin: 14px 0 0;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--silver);
+  }
+  .hero-insight b { color: var(--text); font-weight: 500; }
+
+  .form-head-actions { gap: 10px; }
+
+  .plot .bar:nth-child(even) .bar-label { visibility: hidden; }
+  .plot .bar.is-current .bar-label { visibility: visible; }
+
+  .m-head-actions { gap: 12px; }
+}
+
+/* O gráfico de marcos e a tabela de 620 px não cabem confortavelmente
+   até 700 px; as linhas de marco entram antes do breakpoint de 640. */
+@media (max-width: 700px) {
+  .h-chart,
+  .h-table { display: none; }
+  .h-marcos { display: block; margin-top: 24px; }
+  .h-marcos-list {
+    margin-top: 10px;
+    border-top: 1px solid var(--rule-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   N8 — delta hero, recomendação e série anual
+   -------------------------------------------------------------------------- */
+
+.delta-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 12px;
+}
+
+.delta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule-strong, #26303f);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .02);
+}
+
+.delta-label {
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #e4eaf3);
+  opacity: .65;
+}
+
+.delta-value {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text, #fff);
+}
+
+.delta-card small {
+  color: var(--ink-soft, #e4eaf3);
+  opacity: .55;
+  font-size: 11px;
+}
+
+.delta-pos { color: #ff8a5c; }
+.delta-neg { color: #57d6a8; }
+
+.recomendacao {
+  margin: 0 0 10px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--accent, #ff6a2c);
+  border-radius: 0 12px 12px 0;
+  background: rgba(255, 106, 44, .06);
+}
+
+.recomendacao-label {
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent, #ff6a2c);
+}
+
+.recomendacao p {
+  margin: 4px 0 0;
+  color: var(--ink-soft, #e4eaf3);
+  line-height: 1.5;
+}
+
+.serie-block { margin-top: 24px; }
+
+.serie-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-height: 160px;
+  padding: 16px 4px 0;
+  border-bottom: 1px solid var(--rule-strong, #26303f);
+  overflow-x: auto;
+}
+
+.serie-bar {
+  flex: 1 1 0;
+  min-width: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.serie-col {
+  width: 100%;
+  max-width: 42px;
+  border-radius: 6px 6px 0 0;
+  background: var(--rule-soft, #3a4757);
+}
+
+.serie-bar.is-pos .serie-col { background: #ff6a2c; }
+.serie-bar.is-neg .serie-col { background: #57d6a8; }
+.serie-bar.is-zero .serie-col { background: var(--rule-soft, #3a4757); }
+
+.serie-bar.is-current .serie-ano {
+  color: var(--accent, #ff6a2c);
+  font-weight: 700;
+}
+
+.serie-val {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-soft, #e4eaf3);
+  white-space: nowrap;
+}
+
+.serie-ano {
+  font-size: 11px;
+  color: var(--ink-soft, #e4eaf3);
+  opacity: .7;
+}
+
+.data tbody tr.is-current th,
+.data tbody tr.is-current td {
+  color: var(--accent, #ff6a2c);
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .delta-strip { grid-template-columns: 1fr; }
+  .serie-chart { gap: 6px; }
+  .serie-val { display: none; }
+}

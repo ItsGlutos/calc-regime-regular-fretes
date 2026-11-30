@@ -47,7 +47,7 @@ const MESES = [
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 const PAGINAS = {
-  calculadora: { titulo: 'Calculadora', rotulo: 'Calculadora' },
+  calculadora: { titulo: 'Norte', rotulo: 'Norte' },
   horizonte: { titulo: 'Horizonte', rotulo: 'Horizonte' },
   comparador: { titulo: 'Comparador', rotulo: 'Comparador' },
   memoria: { titulo: 'Memória', rotulo: 'Memória' },
@@ -58,12 +58,16 @@ const estado = {
   perfis: [],
   perfilSalvoId: null,
   detalhe: null,
+  norte: null,
   simulacao: null,
   comparador: null,
   comparadorChave: null,
   memoriaChave: null,
   pagina: 'calculadora',
   sujo: false,
+  calculadoEm: null,
+  resultadoDesatualizado: true,
+  falhaCalculo: false,
   seq: 0,
   comparadorSeq: 0,
   memoriaSeq: 0,
@@ -90,6 +94,19 @@ const rotuloModoDias = (modo) =>
 const valorGrande = (valor) => {
   const [inteiro, decimal] = numero(valor).split(',')
   return `<span class="cur">R$</span><span class="int">${inteiro}</span><span class="dec">,${decimal}</span>`
+}
+
+const valorGrandeSinal = (valor) => {
+  const n = Number(valor) || 0
+  const sinal = n < 0 ? '−' : '+'
+  const [inteiro, decimal] = numero(Math.abs(n)).split(',')
+  return `<span class="cur">${sinal}R$</span><span class="int">${inteiro}</span><span class="dec">,${decimal}</span>`
+}
+
+const deltaTexto = (valor) => {
+  const n = Number(valor) || 0
+  const sinal = n > 0.005 ? '+' : n < -0.005 ? '−' : ''
+  return `${sinal}${brl(Math.abs(n))}`
 }
 
 const valorPercentualGrande = (valor) =>
@@ -178,6 +195,8 @@ async function iniciar() {
     mostrarErroCalculo(
       `Não foi possível carregar as opções do simulador. ${erro.message} Se o servidor estiver no ar, recarregue a página.`,
     )
+    const status = $('#resultadoEstado')
+    if (status) status.textContent = 'Falha ao carregar o cenário'
     return
   }
 
@@ -209,12 +228,15 @@ function preencherSelects() {
     .map((perfil) => `<option value="${esc(perfil.id)}">${esc(perfil.varianteRotulo)}</option>`)
     .join('')
 
-  $('#mes').innerHTML = MESES.map(
-    (nome, indice) => `<option value="${indice + 1}">${esc(nome)}</option>`,
-  ).join('')
-
-  $('#ano').innerHTML = (opcoes.anos ?? [])
-    .map((item) => `<option value="${item.ano}">${item.ano}</option>`)
+  const anos = (opcoes.anos ?? []).map((item) => item.ano).filter(Boolean)
+  const anosDisponiveis = anos.length ? anos : [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033]
+  $('#competencia').innerHTML = anosDisponiveis
+    .flatMap((ano) =>
+      MESES.map(
+        (nome, indice) =>
+          `<option value="${ano}-${String(indice + 1).padStart(2, '0')}">${esc(nome)} de ${ano}</option>`,
+      ),
+    )
     .join('')
 
   $('#modoDias').innerHTML = (opcoes.modosDias ?? [])
@@ -244,8 +266,7 @@ function preencherSelects() {
     ),
   ].join('')
 
-  $('#mes').value = '11'
-  $('#ano').value = '2026'
+  $('#competencia').value = '2026-11'
   $('#modoDias').value = 'UTEIS'
   $('#regime').value = 'REGIME_REGULAR'
   $('#ufOrigem').value = 'SP'
@@ -295,6 +316,11 @@ async function carregarPerfilSalvo(id, { calcular: deveCalcular = true } = {}) {
   atualizarStatus()
   gravarPreferencia('perfil', perfil.id)
 
+  if (!deveCalcular) {
+    estado.resultadoDesatualizado = true
+    atualizarEstadoResultado()
+  }
+
   if (deveCalcular) await calcular()
 }
 
@@ -304,6 +330,7 @@ function preencherPadrao() {
   $('#perfilSalvo').value = ''
   $('#diaria').value = '3.500,00'
   $('#regime').value = 'REGIME_REGULAR'
+  $('#competencia').value = '2026-11'
   $('#modoDias').value = 'UTEIS'
   $('#diasFixo').value = '22'
   $('#ufOrigem').value = 'SP'
@@ -318,6 +345,8 @@ function preencherPadrao() {
   })
   atualizarCampos()
   atualizarStatus()
+  estado.resultadoDesatualizado = true
+  atualizarEstadoResultado()
 }
 
 function novoCenario() {
@@ -327,6 +356,7 @@ function novoCenario() {
   $('#nomeCenario').value = ''
   $('#diaria').value = '3.500,00'
   $('#regime').value = 'REGIME_REGULAR'
+  $('#competencia').value = '2026-11'
   $('#modoDias').value = 'UTEIS'
   $('#diasFixo').value = '22'
   $('#ufOrigem').value = 'SP'
@@ -340,6 +370,8 @@ function novoCenario() {
   })
   atualizarCampos()
   atualizarStatus()
+  estado.resultadoDesatualizado = true
+  atualizarEstadoResultado()
   $('#perfilSalvo').focus()
 }
 
@@ -365,11 +397,14 @@ function lerFormulario() {
     dasTotal: simples ? valorOuNulo($('#dasTotal').value) : null,
     tipoOperacao: operacao,
   }
+  const [anoSelecionado, mesSelecionado] = String($('#competencia').value || '2026-11').split('-')
+  const proporcaoInformada = numeroDeTexto($('#proporcaoTributada')?.value)
   return {
     perfil,
-    ano: Number($('#ano').value) || 2026,
-    mes: Number($('#mes').value) || 11,
+    ano: Number(anoSelecionado) || 2026,
+    mes: Number(mesSelecionado) || 11,
     regimePagadora: $('#regimePagadora').value,
+    proporcaoTributada: Number.isFinite(proporcaoInformada) ? proporcaoInformada : 100,
     tipoOperacao: operacao,
   }
 }
@@ -420,14 +455,79 @@ function atualizarStatus() {
   $('#perfilSalvo').value = estado.perfilSalvoId ?? ''
 }
 
+function horaCurta(data = new Date()) {
+  return new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(data)
+}
+
+function atualizarEstadoResultado({ calculando = false } = {}) {
+  const meta = $('#pageMeta')
+  const texto = $('#resultadoEstado')
+  const botao = $('#recalcular')
+  if (!meta || !texto || !botao) return
+
+  const definirTexto = (valor) => {
+    if (texto.textContent !== valor) texto.textContent = valor
+  }
+
+  const cta = $('#calcular')
+  if (!calculando && cta && !cta.disabled) {
+    cta.textContent = estado.falhaCalculo
+      ? 'Tentar de novo'
+      : estado.resultadoDesatualizado
+        ? 'Recalcular custo líquido'
+        : 'Calcular custo líquido'
+  }
+
+  meta.classList.remove('is-stale')
+
+  if (calculando) {
+    definirTexto('Calculando o cenário…')
+    botao.hidden = true
+    return
+  }
+
+  if (estado.falhaCalculo) {
+    definirTexto('Cálculo interrompido · tente de novo')
+    botao.hidden = false
+    meta.classList.add('is-stale')
+    return
+  }
+
+  if (!estado.calculadoEm) {
+    definirTexto('Aguardando o primeiro cálculo')
+    botao.hidden = true
+    return
+  }
+
+  const hora = horaCurta(estado.calculadoEm)
+
+  if (estado.resultadoDesatualizado) {
+    definirTexto(`Resultado de ${hora} · campos alterados`)
+    botao.hidden = false
+    meta.classList.add('is-stale')
+    return
+  }
+
+  const salvamento = estado.sujo
+    ? 'alterações não salvas'
+    : estado.perfilSalvoId
+      ? 'cenário salvo'
+      : 'cenário novo'
+  definirTexto(`Resultado atualizado às ${hora} · ${salvamento}`)
+  botao.hidden = true
+}
+
 function marcarSujo() {
   if (!estado.opcoes) return
   estado.sujo = true
+  estado.resultadoDesatualizado = true
   $('#formStatus').textContent = 'alterado'
   esconderFormErro()
+  atualizarEstadoResultado()
 }
 
 function mostrarFormErro(mensagem, campo) {
+  esconderFormErro()
   const alvo = $('#formErro')
   alvo.innerHTML = `<strong>${esc(mensagem)}</strong>`
   alvo.hidden = false
@@ -440,10 +540,13 @@ function mostrarFormErro(mensagem, campo) {
     ufDestino: '#ufDestino',
     perfil: '#regime',
     modoDias: '#modoDias',
+    competencia: '#competencia',
   }
   const elemento = campo ? $(mapa[campo] ?? '') : null
   if (elemento) {
     if (elemento.closest('details')) elemento.closest('details').open = true
+    elemento.setAttribute('aria-invalid', 'true')
+    elemento.setAttribute('aria-describedby', 'formErro')
     elemento.focus()
   }
 }
@@ -451,6 +554,12 @@ function mostrarFormErro(mensagem, campo) {
 function esconderFormErro() {
   $('#formErro').hidden = true
   $('#formErro').textContent = ''
+  $$('#formSimulacao [aria-invalid="true"]').forEach((elemento) => {
+    elemento.removeAttribute('aria-invalid')
+    if (elemento.getAttribute('aria-describedby') === 'formErro') {
+      elemento.removeAttribute('aria-describedby')
+    }
+  })
 }
 
 function mostrarErroCalculo(mensagem) {
@@ -467,7 +576,12 @@ function esconderErroCalculo() {
 function definirCalculando(ativo) {
   const botao = $('#calcular')
   botao.disabled = ativo
-  botao.textContent = ativo ? 'Calculando…' : 'Calcular custo líquido'
+  const rotulo = estado.falhaCalculo
+    ? 'Tentar de novo'
+    : estado.resultadoDesatualizado
+      ? 'Recalcular custo líquido'
+      : 'Calcular custo líquido'
+  botao.textContent = ativo ? 'Calculando…' : rotulo
   $('#page-calculadora').setAttribute('aria-busy', String(ativo))
 }
 
@@ -482,12 +596,24 @@ async function calcular() {
 
   const seq = ++estado.seq
   definirCalculando(true)
+  estado.falhaCalculo = false
+  atualizarEstadoResultado({ calculando: true })
   esconderErroCalculo()
 
   try {
     const detalhe = await enviarJSON('/api/perfis/calcular', entrada)
     if (seq !== estado.seq) return
     estado.detalhe = detalhe
+    try {
+      const norte = await carregarNorte(entrada, detalhe)
+      if (seq === estado.seq) estado.norte = norte
+    } catch {
+      if (seq === estado.seq) estado.norte = null
+    }
+    if (seq !== estado.seq) return
+    estado.resultadoDesatualizado = false
+    estado.falhaCalculo = false
+    estado.calculadoEm = new Date()
     estado.comparador = null
     estado.comparadorChave = null
     estado.simulacao = null
@@ -508,10 +634,47 @@ async function calcular() {
     }
   } catch (erro) {
     if (seq !== estado.seq) return
+    estado.falhaCalculo = true
     mostrarErroCalculo(erro.message)
+    atualizarEstadoResultado()
   } finally {
     if (seq === estado.seq) definirCalculando(false)
   }
+}
+
+/**
+ * Chama o norte (diferença vs. hoje) com o mesmo cenário da calculadora.
+ * O baseline é 2026; o `anoAlvo` é a competência escolhida.
+ */
+async function carregarNorte(entrada, detalhe) {
+  const anoBase = 2026
+  const anoAlvo = Math.min(
+    2033,
+    Math.max(anoBase, Number(detalhe.contexto.anoReferencia) || anoBase),
+  )
+  const mesRef =
+    detalhe.meses.find((item) => item.mes === detalhe.contexto.mesReferencia) ?? detalhe.meses[0]
+  return enviarJSON('/api/norte', {
+    baseline: {
+      ano: anoBase,
+      mes: detalhe.contexto.mesReferencia,
+      dias: mesRef?.dias ?? 22,
+      diaria: detalhe.perfil.diaria,
+      ufOrigem: entrada.perfil.ufOrigem,
+      ufDestino: entrada.perfil.ufDestino,
+      perfil: entrada.perfil.perfil,
+      regimePagadora: entrada.regimePagadora,
+      tipoOperacao: entrada.tipoOperacao,
+      dasTotal: entrada.perfil.dasTotal,
+      aliquotaCbs: entrada.perfil.aliquotaCbs,
+      aliquotaIbs: entrada.perfil.aliquotaIbs,
+    },
+    anoAlvo,
+    cenario: {
+      politicaPreco: 'TRAVADO',
+      proporcaoTributada: entrada.proporcaoTributada,
+    },
+  })
 }
 
 function renderizarCalculadora() {
@@ -525,12 +688,38 @@ function renderizarCalculadora() {
   const operacao = dados.contexto.tipoOperacao
   const base = dados.fonte?.baseDados ?? estado.opcoes?.motor?.baseDados ?? '—'
 
-  $('#heroLabel').textContent = `Custo líquido · ${mes.nome.toLowerCase()} de ${ano}`
-  $('#heroValue').innerHTML = valorGrande(mes.liquido)
-  $('#heroMeta').innerHTML =
-    `<span><b>${mes.dias} ${rotuloDias(dados.perfil.modoDias)}</b></span>` +
-    `<span><b>${brl(dados.perfil.diaria)}</b> por dia</span>` +
-    `<span>${esc(rota)}</span>`
+  const norte = estado.norte
+  const linhaNorte = norte?.anos?.find((item) => item.ano === ano) ?? null
+  const delta = linhaNorte?.delta ?? null
+
+  $('#heroLabel').textContent = `Diferença vs. hoje · ${mes.nome.toLowerCase()} de ${ano}`
+  $('#heroValue').innerHTML = delta ? valorGrandeSinal(delta.custo) : valorGrande(mes.liquido)
+  $('#heroMeta').innerHTML = linhaNorte
+    ? `<span>Hoje <b>${brl(norte.baseline.custoLiq)}</b></span>` +
+      `<span>Cenário <b>${brl(linhaNorte.custoLiq)}</b></span>` +
+      `<span>${mes.dias} ${rotuloDias(dados.perfil.modoDias)}</span>`
+    : `<span><b>${mes.dias} ${rotuloDias(dados.perfil.modoDias)}</b></span>` +
+      `<span><b>${brl(dados.perfil.diaria)}</b> por dia</span>` +
+      `<span>${esc(rota)}</span>`
+
+  const mostrarDelta = (seletor, valor) => {
+    const alvo = $(seletor)
+    if (!alvo) return
+    const n = Number(valor) || 0
+    alvo.textContent = deltaTexto(n)
+    alvo.classList.toggle('delta-pos', n > 0.005)
+    alvo.classList.toggle('delta-neg', n < -0.005)
+  }
+  mostrarDelta('#deltaCusto', delta?.custo)
+  mostrarDelta('#deltaCaixa', delta?.caixa)
+  mostrarDelta('#deltaCredito', delta?.credito)
+
+  const recomendacao = norte?.recomendacoes?.[0]
+  $('#recomendacaoTexto').textContent = recomendacao
+    ? /até/i.test(recomendacao.texto)
+      ? recomendacao.texto
+      : `Até ${recomendacao.data}: ${recomendacao.texto}`
+    : 'Mantenha o contrato e reavalie no próximo marco.'
 
   const liquidoPct = mes.bruto > 0 ? (mes.liquido / mes.bruto) * 100 : 0
   const creditoPct = mes.bruto > 0 ? (mes.credito / mes.bruto) * 100 : 0
@@ -564,18 +753,29 @@ function renderizarCalculadora() {
   $('#chartAxis').innerHTML = [escala, escala * 0.75, escala * 0.5, escala * 0.25, 0]
     .map((valor) => `<span>${brlEixo(valor)}</span>`)
     .join('')
-  $('#chartMensal').setAttribute(
-    'aria-label',
-    `Gráfico de barras do frete bruto e líquido em ${ano}. ${mes.nome}: bruto de ${brl(mes.bruto)} e líquido de ${brl(mes.liquido)}.`,
-  )
+  $('#chartTable tbody').innerHTML = dados.meses
+    .map(
+      (item) =>
+        `<tr><th scope="row">${esc(item.nome)}</th><td>${brl(item.bruto)}</td><td>${brl(item.credito)}</td><td>${brl(item.liquido)}</td></tr>`,
+    )
+    .join('')
+  $('#chartTableCaption').textContent = `Frete bruto, crédito e líquido por mês em ${ano}`
 
   const percentual = mes.percentualCredito
-  $('#chartInsight').innerHTML =
+  const insight =
     percentual > 0
       ? `A cada R$ 100 de frete, <b>R$ ${numero(percentual)}</b> voltam como crédito. O líquido fica em <b>R$ ${numero(100 - percentual)}</b>.`
       : operacao === 'B2C'
         ? 'Operação B2C: o pagador é o consumidor final e não aproveita crédito.'
         : 'Neste cenário não há crédito: o líquido é o frete bruto.'
+  $('#chartInsight').innerHTML = insight
+  $('#heroInsight').innerHTML = !linhaNorte
+    ? 'Não foi possível calcular a diferença; o motor oficial não respondeu.'
+    : delta.custo > 0.005
+      ? `Você paga <b>${brl(delta.custo)}</b> a mais por mês; veja a recomendação.`
+      : delta.custo < -0.005
+        ? `Você paga <b>${brl(Math.abs(delta.custo))}</b> a menos por mês; veja se o ganho é seu ou do transportador.`
+        : 'Sem diferença contra hoje neste ano.'
 
   $('#premResumo').textContent = `${regime} · ${operacao} · ${rota}`
   $('#formNote').textContent = `LC 214/2025 · motor ${estado.opcoes?.motor?.versao || 'oficial'} · base ${base}`
@@ -584,13 +784,14 @@ function renderizarCalculadora() {
   $('#sideCenarioMeta').innerHTML = `${esc(rota)} · ${mes.curto} ${ano}<br>${esc(regime)} · ${esc(operacao)}`
   $('#mobileDate').textContent = `${mes.curto} ${ano}`
 
-  $('#footerCalc').textContent = `LC 214/2025 · motor oficial · base ${base}`
+  $('#footerCalc').textContent = 'CBS/IBS apurados pelo motor oficial; ICMS/PIS/COFINS, crédito, retenções e split conforme premissas; não substitui a apuração fiscal'
   $('#footerData').textContent = `Atualizado em ${dataDeHoje()}`
   $('#hFooterData').textContent = `Atualizado em ${dataDeHoje()}`
   $('#compFooterData').textContent = `Atualizado em ${dataDeHoje()}`
   $('#memFooterData').textContent = `Base ${base} · motor ${estado.opcoes?.motor?.versao || 'oficial'}`
 
   atualizarStatus()
+  atualizarEstadoResultado()
 }
 
 /* ------------------------------------------------------------------ */
@@ -656,6 +857,28 @@ function renderizarHorizonte() {
     })
     .join('')
 
+  $('#hMarcosList').innerHTML = marcos
+    .map((item) => {
+      const liquido = por100(item)
+      const variacao = liquido - base100
+      const texto =
+        item.ano === 2026
+          ? 'referência'
+          : variacao > 0.004
+            ? `+ ${brl(variacao)}`
+            : variacao < -0.004
+              ? `− ${brl(Math.abs(variacao))}`
+              : '= 2026'
+      const classe = item.ano === 2026 ? ' is-start' : item.ano === 2033 ? ' is-final' : ''
+      const largura = Math.max(2, Math.min(100, (item.percentualCredito / maximo) * 100))
+      return `<article class="marco-row${classe}">
+        <div class="marco-top"><span class="marco-year">${item.ano}</span><span class="marco-val">${pct(item.percentualCredito)}</span></div>
+        <div class="marco-track" aria-hidden="true"><div class="marco-fill" style="width:${largura}%"></div></div>
+        <div class="marco-meta"><span>Líquido <b>${brl(liquido)}</b></span><span class="delta">${texto}</span></div>
+      </article>`
+    })
+    .join('')
+
   const diferenca = base100 - por100(cheio)
   const sentido = diferenca > 0.004 ? 'cai' : diferenca < -0.004 ? 'sobe' : 'fica estável'
   const valorDiferenca = diferenca > 0.004 ? brl(diferenca) : diferenca < -0.004 ? brl(Math.abs(diferenca)) : ''
@@ -663,6 +886,43 @@ function renderizarHorizonte() {
     diferenca === 0
       ? `O custo líquido <b>fica estável</b> a cada R$ 100 mil de frete entre 2026 e 2033.`
       : `O custo líquido <b>${sentido} ${valorDiferenca}</b> a cada R$ 100 mil de frete entre 2026 e 2033 — mas o custo absoluto só melhora se o valor do frete não subir na mesma proporção.`
+  const norte = estado.norte
+  $('#serieBlock').hidden = !norte?.anos?.length
+  if (norte?.anos?.length) {
+    const linhas = norte.anos
+    const maxAbs = Math.max(...linhas.map((item) => Math.abs(item.delta.custo)), 1)
+    const anoAtual = dados.contexto.anoReferencia
+    $('#serieChart').innerHTML = linhas
+      .map((item) => {
+        const valor = Number(item.delta.custo) || 0
+        const altura = Math.max(2, Math.round((Math.abs(valor) / maxAbs) * 110))
+        const classe = valor > 0.005 ? 'is-pos' : valor < -0.005 ? 'is-neg' : 'is-zero'
+        const atual = item.ano === anoAtual ? ' is-current' : ''
+        return `<div class="serie-bar ${classe}${atual}" title="${item.ano}: ${deltaTexto(valor)}">
+          <span class="serie-val">${deltaTexto(valor)}</span>
+          <div class="serie-col" style="height:${altura}px"></div>
+          <span class="serie-ano">${item.ano}</span>
+        </div>`
+      })
+      .join('')
+    $('#serieTable tbody').innerHTML = linhas
+      .map(
+        (item) =>
+          `<tr class="${item.ano === anoAtual ? 'is-current' : ''}">
+            <th scope="row">${item.ano}</th>
+            <td>${deltaTexto(item.delta.custo)}</td>
+            <td>${deltaTexto(item.delta.caixa)}</td>
+            <td>${deltaTexto(item.delta.credito)}</td>
+            <td>${item.breakEven?.precoTeto == null ? '—' : brl(item.breakEven.precoTeto)}</td>
+          </tr>`,
+      )
+      .join('')
+    $('#serieChart').setAttribute(
+      'aria-label',
+      `Diferença de custo por ano: ${linhas.map((item) => `${item.ano} ${deltaTexto(item.delta.custo)}`).join(', ')}.`,
+    )
+  }
+
   $('#hFooterData').textContent = `Atualizado em ${dataDeHoje()}`
 }
 
@@ -1095,6 +1355,7 @@ async function excluirCenario() {
 
 function exportar() {
   if (!estado.detalhe) {
+    if (estado.pagina !== 'calculadora') navegar('calculadora')
     mostrarErroCalculo('Calcule um cenário antes de exportar.')
     return
   }
@@ -1172,7 +1433,8 @@ function navegar(pagina, { inicial = false, push = true } = {}) {
   }
 
   if (!inicial) {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: semMovimento ? 'auto' : 'smooth' })
     const titulo = $(`#page-${alvo} h1`)
     if (titulo) setTimeout(() => titulo.focus({ preventScroll: true }), 0)
   }
@@ -1233,6 +1495,8 @@ function configurarEventos() {
   $('#novoCenario').addEventListener('click', novoCenario)
   $('#excluirCenario').addEventListener('click', excluirCenario)
   $('#exportar').addEventListener('click', exportar)
+  $('#exportarMobile')?.addEventListener('click', exportar)
+  $('#recalcular')?.addEventListener('click', () => calcular())
   $('#copiarJson').addEventListener('click', copiarJson)
 
   $('#memMotorDetalhe').addEventListener('toggle', () => {

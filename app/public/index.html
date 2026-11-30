@@ -2,8 +2,9 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Frete Líquido — custo líquido do frete</title>
+    <meta name="theme-color" content="#070B11" />
     <meta
       name="description"
       content="Simule a diária do transportador, veja o custo líquido depois do crédito de ICMS, PIS/COFINS e CBS/IBS e acompanhe a reforma até 2033."
@@ -15,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Sora:wght@500;600;700&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Sora:wght@600&amp;display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/estilo-base.css" />
@@ -33,7 +34,7 @@
 
         <nav class="nav" aria-label="Páginas">
           <a class="nav-item is-active" href="#calculadora" data-page-link="calculadora" aria-current="page"
-            ><span class="nav-num">01</span><span>Calculadora</span></a
+            ><span class="nav-num">01</span><span>Norte</span></a
           >
           <a class="nav-item" href="#horizonte" data-page-link="horizonte"
             ><span class="nav-num">02</span><span>Horizonte</span></a
@@ -60,7 +61,7 @@
             <span id="engineVersion">conectando…</span>
           </div>
           <p class="engine-note" id="engineBase">Base —</p>
-          <a class="engine-link" href="/legado/index.html">Interface completa <span aria-hidden="true">↗</span></a>
+          <a class="engine-link" href="/legado/index.html">Versão anterior <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
 
@@ -70,10 +71,13 @@
             <a class="brand m-brand" href="#calculadora" data-page-link="calculadora"
               >Frete Líquido<span class="brand-dot">.</span></a
             >
-            <span class="m-date" id="mobileDate">2026</span>
+            <div class="m-head-actions">
+              <button class="m-export" type="button" id="exportarMobile">Exportar</button>
+              <span class="m-date" id="mobileDate">2026</span>
+            </div>
           </div>
           <nav class="m-tabs" aria-label="Páginas">
-            <a class="m-tab is-active" href="#calculadora" data-page-link="calculadora" aria-current="page">Calculadora</a>
+            <a class="m-tab is-active" href="#calculadora" data-page-link="calculadora" aria-current="page">Norte</a>
             <a class="m-tab" href="#horizonte" data-page-link="horizonte">Horizonte</a>
             <a class="m-tab" href="#comparador" data-page-link="comparador">Comparador</a>
             <a class="m-tab" href="#memoria" data-page-link="memoria">Memória</a>
@@ -95,16 +99,19 @@
         <main class="content" id="conteudo">
           <section class="page" data-page="calculadora" id="page-calculadora" aria-labelledby="tituloCalculadora">
             <header class="page-head">
-              <p class="eyebrow">01 — Resultado</p>
-              <h1 class="h1" id="tituloCalculadora" tabindex="-1">Custo líquido do mês</h1>
-              <p class="sub">Informe a diária do transportador e veja o que sobra depois dos tributos da reforma.</p>
+              <h1 class="h1" id="tituloCalculadora" tabindex="-1">Diferença vs. hoje</h1>
+              <p class="sub">Veja o que muda no seu frete contra hoje, ano a ano, e até quanto pagar.</p>
+              <p class="page-meta" id="pageMeta">
+                <span id="resultadoEstado" aria-live="polite">Calculando o cenário…</span>
+                <button class="page-meta-action" type="button" id="recalcular" hidden>Recalcular</button>
+              </p>
             </header>
 
             <div class="callout callout--erro" id="calcErro" role="alert" hidden></div>
 
             <section class="hero" aria-labelledby="heroLabel">
               <div>
-                <p class="hero-label" id="heroLabel">Custo líquido · novembro de 2026</p>
+                <p class="hero-label" id="heroLabel">Diferença vs. hoje · novembro de 2026</p>
                 <div class="hero-value" id="heroValue" aria-live="polite">
                   <span class="cur">R$</span><span class="int">—</span>
                 </div>
@@ -125,6 +132,31 @@
               </div>
             </section>
 
+            <div class="delta-strip" id="deltaStrip" aria-live="polite">
+              <div class="delta-card">
+                <span class="delta-label">Custo</span>
+                <b class="delta-value" id="deltaCusto">—</b>
+                <small>por mês</small>
+              </div>
+              <div class="delta-card">
+                <span class="delta-label">Caixa</span>
+                <b class="delta-value" id="deltaCaixa">—</b>
+                <small>por mês</small>
+              </div>
+              <div class="delta-card">
+                <span class="delta-label">Crédito</span>
+                <b class="delta-value" id="deltaCredito">—</b>
+                <small>por mês</small>
+              </div>
+            </div>
+
+            <div class="recomendacao" id="recomendacao" aria-live="polite">
+              <span class="recomendacao-label">O que fazer</span>
+              <p id="recomendacaoTexto">Calcule o cenário para ver a recomendação.</p>
+            </div>
+
+            <p class="hero-insight" id="heroInsight"></p>
+
             <div class="calc-grid">
               <section class="chart-block" aria-labelledby="chartTitle">
                 <div class="chart-head">
@@ -137,16 +169,20 @@
                     <span><span class="swatch net"></span>Líquido</span>
                   </div>
                 </div>
-                <div
-                  class="chart"
-                  id="chartMensal"
-                  role="img"
-                  aria-label="Gráfico de barras do frete bruto e líquido mês a mês"
-                >
+                <div class="chart" id="chartMensal" aria-hidden="true">
                   <div class="axis" id="chartAxis" aria-hidden="true">
                     <span>—</span><span></span><span></span><span></span><span></span>
                   </div>
                   <div class="plot" id="chartPlot" aria-hidden="true"></div>
+                </div>
+                <div class="sr-only">
+                  <table id="chartTable">
+                    <caption id="chartTableCaption">Frete bruto e líquido por mês</caption>
+                    <thead>
+                      <tr><th scope="col">Mês</th><th scope="col">Bruto</th><th scope="col">Crédito</th><th scope="col">Líquido</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
                 </div>
                 <div class="chart-insight">
                   <p id="chartInsight">O crédito aparece quando o cenário é calculado.</p>
@@ -159,7 +195,10 @@
               <form class="form" id="formSimulacao" novalidate>
                 <div class="form-head">
                   <h2 class="form-title" id="formTitle">Cenário</h2>
-                  <span class="form-hint" id="formStatus">novo</span>
+                  <div class="form-head-actions">
+                    <span class="form-hint" id="formStatus">novo</span>
+                    <button class="text-btn" type="button" id="salvarCenario">Salvar</button>
+                  </div>
                 </div>
 
                 <div class="field-row field-row--diaria">
@@ -171,28 +210,19 @@
                     </div>
                   </div>
                   <div class="field">
-                    <label for="modoDias">Dias</label>
+                    <label for="modoDias">Base de dias</label>
                     <div class="select-wrap">
                       <select id="modoDias" class="select"></select>
-                      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
+                      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
                     </div>
                   </div>
                 </div>
 
-                <div class="field-row">
-                  <div class="field">
-                    <label for="mes">Competência</label>
-                    <div class="select-wrap">
-                      <select id="mes" class="select"></select>
-                      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="ano">Ano</label>
-                    <div class="select-wrap">
-                      <select id="ano" class="select"></select>
-                      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
-                    </div>
+                <div class="field">
+                  <label for="competencia">Competência</label>
+                  <div class="select-wrap">
+                    <select id="competencia" class="select"></select>
+                    <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
                   </div>
                 </div>
 
@@ -208,7 +238,7 @@
                   <label for="regime">Regime do transportador</label>
                   <div class="select-wrap">
                     <select id="regime" class="select"></select>
-                    <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
+                    <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
                   </div>
                 </div>
 
@@ -220,22 +250,7 @@
                   </div>
                 </div>
 
-                <div class="field-row">
-                  <div class="field">
-                    <label for="ufOrigem">Origem</label>
-                    <div class="select-wrap">
-                      <select id="ufOrigem" class="select"></select>
-                      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
-                    </div>
-                  </div>
-                  <div class="field">
-                    <label for="ufDestino">Destino</label>
-                    <div class="select-wrap">
-                      <select id="ufDestino" class="select"></select>
-                      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
-                    </div>
-                  </div>
-                </div>
+                <button class="cta" type="submit" id="calcular">Calcular custo líquido</button>
 
                 <details class="prem" id="premissasDetalhe">
                   <summary>
@@ -247,24 +262,50 @@
                       <label for="perfilSalvo">Cenário salvo</label>
                       <div class="select-wrap">
                         <select id="perfilSalvo" class="select" aria-describedby="perfilSalvoHint"></select>
-                        <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
+                        <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
                       </div>
                       <p class="hint" id="perfilSalvoHint">Carregue um cenário salvo ou edite os campos e salve como novo.</p>
+                    </div>
+
+                    <div class="field-row">
+                      <div class="field">
+                        <label for="ufOrigem">Origem</label>
+                        <div class="select-wrap">
+                          <select id="ufOrigem" class="select"></select>
+                          <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label for="ufDestino">Destino</label>
+                        <div class="select-wrap">
+                          <select id="ufDestino" class="select"></select>
+                          <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
+                        </div>
+                      </div>
                     </div>
 
                     <div class="field">
                       <label for="regimePagadora">Regime da pagadora</label>
                       <div class="select-wrap">
                         <select id="regimePagadora" class="select"></select>
-                        <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
+                        <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
                       </div>
+                    </div>
+
+                    <div class="field">
+                      <label for="proporcaoTributada">Operações tributadas (%)</label>
+                      <div class="input">
+                        <input id="proporcaoTributada" type="text" inputmode="decimal" value="100" autocomplete="off" />
+                        <span class="suffix">%</span>
+                      </div>
+                      <p class="hint" id="proporcaoTributadaHint">Parcela do frete usada em operações tributadas; o crédito cai na mesma proporção.</p>
                     </div>
 
                     <div class="field">
                       <label for="tipoVeiculo">Tipo de veículo</label>
                       <div class="select-wrap">
                         <select id="tipoVeiculo" class="select"></select>
-                        <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="#8A97A9" stroke-width="1.2" stroke-linecap="round" /></svg>
+                        <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
                       </div>
                       <p class="hint" id="tipoVeiculoHint">Referência de diária derivada do piso ANTT; não é cotação de mercado.</p>
                     </div>
@@ -301,28 +342,24 @@
                     </div>
 
                     <div class="form-actions">
-                      <button class="text-btn" type="button" id="salvarCenario">Salvar cenário</button>
                       <button class="text-btn" type="button" id="novoCenario">Novo</button>
                       <button class="text-btn text-btn--perigo" type="button" id="excluirCenario" hidden>Excluir</button>
                     </div>
                   </div>
                 </details>
-
-                <button class="cta" type="submit" id="calcular">Calcular custo líquido</button>
                 <p class="form-note" id="formNote">LC 214/2025 · motor oficial</p>
                 <p class="form-erro" id="formErro" role="alert" hidden></p>
               </form>
             </div>
 
             <footer class="footer">
-              <p id="footerCalc">LC 214/2025 · valores calculados pelo motor oficial</p>
+              <p id="footerCalc">CBS/IBS apurados pelo motor oficial; ICMS/PIS/COFINS, crédito, retenções e split conforme premissas; não substitui a apuração fiscal</p>
               <p class="right" id="footerData">—</p>
             </footer>
           </section>
 
           <section class="page" data-page="horizonte" id="page-horizonte" aria-labelledby="tituloHorizonte" hidden>
             <header class="page-head">
-              <p class="eyebrow">02 — Projeção</p>
               <h1 class="h1" id="tituloHorizonte" tabindex="-1">O crédito muda de patamar</h1>
               <p class="sub">Quatro marcos da reforma e o efeito no custo líquido do frete.</p>
             </header>
@@ -336,6 +373,30 @@
                 <p class="h-kicker" id="hKicker">—</p>
                 <p class="h-delta" id="hDelta">—</p>
                 <p class="h-note" id="hNote">Calculando a trajetória do cenário…</p>
+              </div>
+            </section>
+
+            <section class="serie-block" id="serieBlock" aria-labelledby="serieTitle" hidden>
+              <div class="chart-head">
+                <div>
+                  <h2 class="chart-title" id="serieTitle">Diferença vs. hoje, ano a ano</h2>
+                  <p class="chart-note">ΔCusto do frete no preço travado, em R$/mês</p>
+                </div>
+              </div>
+              <div class="serie-chart" id="serieChart" role="img" aria-label="Diferença de custo por ano"></div>
+              <div class="table-wrap">
+                <table class="data" id="serieTable">
+                  <thead>
+                    <tr>
+                      <th scope="col">Ano</th>
+                      <th scope="col">ΔCusto</th>
+                      <th scope="col">ΔCaixa</th>
+                      <th scope="col">ΔCrédito</th>
+                      <th scope="col">Preço-teto</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
               </div>
             </section>
 
@@ -375,8 +436,18 @@
                   </tbody>
                 </table>
               </div>
-              <p class="insight-line" id="hInsight">O efeito no caixa aparece depois do cálculo.</p>
             </section>
+
+            <section class="h-marcos" id="hMarcos" aria-labelledby="hMarcosTitle">
+              <div class="table-head">
+                <h2 class="table-title" id="hMarcosTitle">Crédito e caixa por marco</h2>
+                <p class="table-note">por R$ 100 mil</p>
+              </div>
+              <div class="h-marcos-list" id="hMarcosList"></div>
+              <p class="h-marcos-legend">barra = crédito efetivo · variação vs. 2026</p>
+            </section>
+
+            <p class="insight-line" id="hInsight">O efeito no caixa aparece depois do cálculo.</p>
 
             <footer class="footer">
               <p>Projeção pelos marcos da LC 214/2025 · valores por R$ 100 mil de frete</p>
@@ -386,23 +457,22 @@
 
           <section class="page" data-page="comparador" id="page-comparador" aria-labelledby="tituloComparador" hidden>
             <header class="page-head">
-              <p class="eyebrow">03 — Comparação</p>
-              <h1 class="h1" id="tituloComparador" tabindex="-1">Compare o custo real</h1>
-              <p class="sub">A diária mais barata pode custar mais no líquido. Veja o mesmo frete em três regimes.</p>
+              <h1 class="h1" id="tituloComparador" tabindex="-1">Compare o custo estimado</h1>
+              <p class="sub">A diária mais barata pode custar mais no líquido. Três transportadoras no mesmo trecho, com diárias e regimes diferentes.</p>
             </header>
 
             <div class="comp-legend" aria-hidden="true">
               <span><span class="swatch gross"></span>Bruto</span>
               <span><span class="swatch net"></span>Líquido</span>
-              <span>O vazio é o crédito</span>
+              <span>Vazio = crédito</span>
             </div>
 
-            <section class="comp-list" id="comparadorList" aria-label="Transportadoras comparadas" aria-live="polite">
+            <section class="comp-list" id="comparadorList" aria-label="Transportadoras comparadas">
               <div class="loading-block">Comparando os três regimes no mesmo trecho…</div>
             </section>
 
             <section class="comp-insight">
-              <p id="compInsight">O comparativo aparece quando o cenário é calculado.</p>
+              <p id="compInsight" aria-live="polite">O comparativo aparece quando o cenário é calculado.</p>
               <a class="text-link" href="#memoria" data-page-link="memoria"
                 >Ver memória do cenário <span aria-hidden="true">→</span></a
               >
@@ -416,7 +486,6 @@
 
           <section class="page" data-page="memoria" id="page-memoria" aria-labelledby="tituloMemoria" hidden>
             <header class="page-head">
-              <p class="eyebrow">04 — Memória</p>
               <h1 class="h1" id="tituloMemoria" tabindex="-1">A conta aberta</h1>
               <p class="sub">Cada tributo e cada crédito do frete do mês selecionado.</p>
             </header>

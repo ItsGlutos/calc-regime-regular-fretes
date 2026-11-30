@@ -434,7 +434,15 @@ export function calendarioDoAno(ano, modoDias, diasFixo = 22) {
  * PIS/COFINS + CBS/IBS no regime regular; só CBS/IBS no híbrido; a alíquota do
  * DAS no Simples/MEI; zero em B2C e zero de CBS/IBS em 2026.
  */
-export function creditoDoAno({ perfil, regimePagadora, tipoOperacao, ano, taxas, creditoSimples }) {
+export function creditoDoAno({
+  perfil,
+  regimePagadora,
+  tipoOperacao,
+  ano,
+  taxas,
+  creditoSimples,
+  proporcaoTributada = 100,
+}) {
   const perfilTransportador = perfilPorId(perfil)
   if (!perfilTransportador) throw new PerfilInvalidoError('perfil', 'Regime do transportador inválido.')
 
@@ -444,7 +452,7 @@ export function creditoDoAno({ perfil, regimePagadora, tipoOperacao, ano, taxas,
       ? (perfilTransportador.ref ?? 0)
       : Number(creditoSimples)
 
-  return creditosDoPagador({
+  const credito = creditosDoPagador({
     perfil: perfilTransportador,
     regimePagadora,
     tipoOperacao,
@@ -452,6 +460,27 @@ export function creditoDoAno({ perfil, regimePagadora, tipoOperacao, ano, taxas,
     percentuais: linha,
     taxaSimples,
   })
+
+  const proporcao = Math.max(0, Math.min(100, Number(proporcaoTributada) || 0))
+  if (proporcao === 100) return credito
+
+  const ajustar = (valor) => quatro((Number(valor) || 0) * proporcao / 100)
+  const icms = ajustar(credito.icms)
+  const pisCofins = ajustar(credito.pisCofins)
+  const cbsIbs = ajustar(credito.cbsIbs)
+  const total = quatro(icms + pisCofins + cbsIbs)
+  return {
+    ...credito,
+    icms,
+    pisCofins,
+    cbsIbs,
+    total,
+    percentual: total,
+    notas: [
+      ...(credito.notas ?? []),
+      `Proporção tributada de ${formatarNumero(proporcao, 2)}%: o crédito foi reduzido na mesma medida.`,
+    ],
+  }
 }
 
 function composicao(credito, bruto) {
@@ -500,6 +529,7 @@ export function calcularPerfil({
   anoHoje = 2026,
   mesReferencia = 1,
   mesAtual = 1,
+  proporcaoTributada = 100,
 }) {
   const regime = regimePagadoraPorId(regimePagadora) ?? regimePagadoraPorId('NAO_CUMULATIVO')
   const tipoOperacao = perfil.tipoOperacao ?? 'B2B'
@@ -517,6 +547,7 @@ export function calcularPerfil({
       ano,
       taxas: linha,
       creditoSimples,
+      proporcaoTributada,
     })
     return { credito, linha }
   }
@@ -620,6 +651,7 @@ export function calcularPerfil({
     tipoOperacao,
     anoReferencia,
     taxas,
+    proporcaoTributada,
   })
 
   const rota = `${perfil.ufOrigem} → ${perfil.ufDestino}`
@@ -690,7 +722,17 @@ export function calcularPerfil({
   }
 }
 
-function montarDeveria({ perfil, perfilInfo, anos, meses, regime, tipoOperacao, anoReferencia, taxas }) {
+function montarDeveria({
+  perfil,
+  perfilInfo,
+  anos,
+  meses,
+  regime,
+  tipoOperacao,
+  anoReferencia,
+  taxas,
+  proporcaoTributada = 100,
+}) {
   if (!taxas?.porAno) return null
   if (tipoOperacao === 'B2C') {
     return {
@@ -710,6 +752,7 @@ function montarDeveria({ perfil, perfilInfo, anos, meses, regime, tipoOperacao, 
     ano: linha.ano,
     taxas: taxas.porAno.get(Number(linha.ano)),
     creditoSimples: null,
+    proporcaoTributada,
   })
   const calendarioAno = calendarioDoAno(linha.ano, perfil.modoDias, perfil.diasFixo)
   let liquidoRegular = 0
