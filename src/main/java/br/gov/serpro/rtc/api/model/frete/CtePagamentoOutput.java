@@ -144,8 +144,14 @@ public final class CtePagamentoOutput implements SerializationVisibility {
     @Schema(description = "Caixa recebido pelo transportador, incluindo o vale-pedágio antecipado", example = "6203.54")
     private BigDecimal caixaTransportador;
 
-    @Schema(description = "Valor recolhido ao Fisco pela pagadora (retenções; o split entra a partir de 2028)", example = "71.46")
+    @Schema(description = "Valor recolhido ao Fisco pela pagadora (retenções + split)", example = "71.46")
     private BigDecimal caixaFisco;
+
+    @Schema(description = "O pagamento sofre segregação (split payment) do IBS/CBS", example = "false")
+    private Boolean splitPayment;
+
+    @Schema(description = "Valor segregado no pagamento (split payment)", example = "0.00")
+    private BigDecimal valorSplitPayment;
 
     @Schema(description = "O mesmo documento nos próximos anos da transição")
     private List<AnoComparativoCte> comparativo;

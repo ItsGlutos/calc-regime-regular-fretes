@@ -39,6 +39,16 @@ public final class CtePagamentoInput implements SerializationVisibility {
     @Schema(description = "Data de pagamento do CT-e", example = "2026-11-20")
     private LocalDate dataPagamento;
 
+    @Schema(description = "Split payment: AUTO (2026/2027 inativos; 2028+ para B2B), ATIVO (adesão facultativa em 2027) ou INATIVO",
+            example = "AUTO")
+    private String splitPayment;
+
+    @Schema(description = "Data de início do split; sobrescreve o modo AUTO/ATIVO", example = "2028-01-01")
+    private LocalDate splitDataInicio;
+
+    @Schema(description = "Abrangência do split: B2B (padrão) ou TODOS", example = "B2B")
+    private String splitAbrangencia;
+
     @Schema(description = "Razão social do transportador emitente", example = "Transportes Vale do Rio Ltda.")
     private String emitenteNome;
 

@@ -221,9 +221,11 @@ public class CtePagamentoService {
             .map(RetencaoCte::getValor)
             .reduce(ZERO, BigDecimal::add));
 
-        final BigDecimal liquidoTransportador = escala2(base.subtract(totalRetencoes));
+        final boolean splitPayment = splitAtivo(ano, pagamento.getMonthValue(), entrada);
+        final BigDecimal valorSplit = splitPayment ? valorIbsCbs : ZERO;
+        final BigDecimal liquidoTransportador = escala2(base.subtract(totalRetencoes).subtract(valorSplit));
         final BigDecimal caixaTransportador = escala2(liquidoTransportador.add(valePedagio));
-        final BigDecimal caixaFisco = totalRetencoes;
+        final BigDecimal caixaFisco = escala2(totalRetencoes.add(valorSplit));
         final String chaveAcesso = chaveAcesso(entrada, emissao, ufOrigem);
 
         return CtePagamentoOutput.builder()
@@ -270,14 +272,48 @@ public class CtePagamentoService {
                 .liquidoTransportador(liquidoTransportador)
                 .caixaTransportador(caixaTransportador)
                 .caixaFisco(caixaFisco)
+                .splitPayment(splitPayment)
+                .valorSplitPayment(valorSplit)
                 .comparativo(comparativo(base, ufOrigem, ufDestino, municipio, nbs, tipo, regimePis,
-                    regimePagadora, aliquotaIcms, aliquotaIss, totalRetencoes))
+                    regimePagadora, aliquotaIcms, aliquotaIss, totalRetencoes, entrada))
                 .conferencias(conferencias(chaveAcesso, base, ano, faseTeste, ibsCbs, ufOrigem, ufDestino,
-                    aliquotaIcms, valePedagio))
+                    aliquotaIcms, valePedagio, splitPayment, valorSplit))
                 .premissas(premissas(ano, tipo, transportador, regimePagadora, regimePis, ufOrigem, ufDestino))
                 .versaoBaseDados(versaoBaseDados())
                 .geradoEm(OffsetDateTime.now())
                 .build();
+    }
+
+    /**
+     * Regra do split payment (N6): 2026 nunca segrega; {@code ATIVO} vale de
+     * 2027 em diante (adesão facultativa); {@code AUTO} vale de 2028 em diante
+     * para B2B/{@code TODOS}; {@code INATIVO} desliga. A data informada
+     * sobrescreve o modo.
+     */
+    private boolean splitAtivo(int ano, int mes, CtePagamentoInput entrada) {
+        if (ano <= 2026) {
+            return false;
+        }
+        final String modo = entrada.getSplitPayment() == null
+            ? "AUTO"
+            : entrada.getSplitPayment().trim().toUpperCase(Locale.ROOT);
+        if ("INATIVO".equals(modo)) {
+            return false;
+        }
+        final LocalDate inicio = entrada.getSplitDataInicio();
+        if (inicio != null) {
+            if (ano != inicio.getYear()) {
+                return ano > inicio.getYear();
+            }
+            return mes >= inicio.getMonthValue();
+        }
+        if ("ATIVO".equals(modo)) {
+            return true;
+        }
+        final String abrangencia = entrada.getSplitAbrangencia() == null
+            ? "B2B"
+            : entrada.getSplitAbrangencia().trim().toUpperCase(Locale.ROOT);
+        return ano >= 2028 && ("TODOS".equals(abrangencia) || "B2B".equals(abrangencia));
     }
 
     private ParametrosTransicaoAno parametrosDoAno(int ano) {
@@ -442,7 +478,8 @@ public class CtePagamentoService {
 
     private List<AnoComparativoCte> comparativo(BigDecimal base, String ufOrigem, String ufDestino, Long municipio,
             String nbs, TipoOperacaoFrete tipo, RegimePisCofins regimePis, RegimePagadora regimePagadora,
-            BigDecimal aliquotaIcms, BigDecimal aliquotaIss, BigDecimal totalRetencoes) {
+            BigDecimal aliquotaIcms, BigDecimal aliquotaIss, BigDecimal totalRetencoes,
+            CtePagamentoInput entrada) {
 
         final List<AnoComparativoCte> comparativo = new ArrayList<>();
 
@@ -474,7 +511,7 @@ public class CtePagamentoService {
                 .subtract(creditoIbsCbsValor)
                 .subtract(faseTeste ? valorIbsCbs : ZERO));
 
-            final boolean splitPayment = ano >= 2027;
+            final boolean splitPayment = splitAtivo(ano, 11, entrada);
             final BigDecimal valorSplit = splitPayment ? valorIbsCbs : ZERO;
 
             comparativo.add(AnoComparativoCte.builder()
@@ -511,6 +548,10 @@ public class CtePagamentoService {
             return "Ano de teste: o IBS e a CBS são destacados, mas compensados pelo transportador. "
                 + "O pagamento é o mesmo de 2025 e nenhum valor é segregado.";
         }
+        if (valorSplit.signum() == 0) {
+            return "PIS/COFINS extintos: a CBS entra integral e o ICMS segue cheio. "
+                + "Neste cenário o split payment não segrega valor no pagamento.";
+        }
         return switch (ano) {
             case 2027 -> "PIS/COFINS extintos: a CBS entra integral e o ICMS segue cheio. "
                 + "A partir daqui o pagamento sofre segregação de " + moeda(valorSplit)
@@ -524,7 +565,7 @@ public class CtePagamentoService {
 
     private List<ConferenciaCte> conferencias(String chaveAcesso, BigDecimal base,
             int ano, boolean faseTeste, IbsCbsFreteService.ResultadoIbsCbs ibsCbs, String ufOrigem, String ufDestino,
-            BigDecimal aliquotaIcms, BigDecimal valePedagio) {
+            BigDecimal aliquotaIcms, BigDecimal valePedagio, boolean splitPayment, BigDecimal valorSplit) {
 
         final List<ConferenciaCte> conferencias = new ArrayList<>();
 
@@ -571,10 +612,14 @@ public class CtePagamentoService {
         conferencias.add(conferencia("RNTRC e CIOT", "PENDENTE",
             "Consulta ao RNTRC do emitente e ao CIOT (piso mínimo ANTT) ainda não integrada.", "INTEGRACAO"));
 
-        conferencias.add(conferencia("Split payment", faseTeste ? "NAO_APLICAVEL" : "PENDENTE",
+        conferencias.add(conferencia("Split payment",
+            faseTeste ? "NAO_APLICAVEL" : splitPayment ? "PENDENTE" : "NAO_APLICAVEL",
             faseTeste
                 ? "Não se aplica em 2026: o destaque é compensado na apuração do transportador."
-                : "A partir de 2027 o valor de IBS/CBS é segregado no pagamento; falta integração bancária.",
+                : splitPayment
+                    ? "Neste cenário " + moeda(valorSplit)
+                        + " de IBS/CBS são segregados no pagamento; falta integração bancária."
+                    : "Neste cenário o split não incide; confirme a regulamentação e a data de adesão.",
             "INTEGRACAO"));
 
         conferencias.add(conferencia("Conciliação com a tabela de frete", "PENDENTE",
@@ -624,8 +669,9 @@ public class CtePagamentoService {
             + "10% do frete; INSS e SEST/SENAT sobre 20% do frete. Retenção de IRRF abaixo de R$ 10,00 é dispensada.");
         premissas.add("Não estão modelados ICMS de 4% para importados (Resolução nº 13/2012), FECP, pedágio "
             + "dentro da base do ICMS nem créditos de entradas da pagadora.");
-        premissas.add("O split payment é tratado como segregação do IBS/CBS no momento do pagamento a partir de "
-            + "2027, conforme a regulamentação da LC 214/2025.");
+        premissas.add("O split payment é parâmetro do cenário: AUTO (inativo em 2026 e 2027; ativo para B2B "
+            + "a partir de 2028), ATIVO (adesão facultativa em 2027) ou INATIVO. A segregação muda o caixa de "
+            + "quem recebe, não o custo nem o total pago.");
 
         return premissas;
     }

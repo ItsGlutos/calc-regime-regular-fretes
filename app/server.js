@@ -1668,6 +1668,8 @@ async function norte(entrada) {
       creditoDisponivel: resultado.creditoDisponivel,
       incluirRetencoes: resultado.incluirRetencoes,
       splitPayment: resultado.splitPayment,
+      splitDataInicio: resultado.splitDataInicio,
+      splitAbrangencia: resultado.splitAbrangencia,
     },
     avisos,
     premissas: [
@@ -1679,7 +1681,7 @@ async function norte(entrada) {
       'Preço travado mantém o bruto; repasse preserva a receita do transportador pela carga efetiva; negociado usa a diária informada × os dias normalizados.',
       'A série anual usa dias normalizados (dias × 12); a visão calendário usa os dias úteis reais do ano e serve para ver o efeito dos feriados, não para comparar tributo.',
       'A soma dos 12 meses é igual ao ano; o delta headline é o anual normalizado (deltaAnual) e o mensal fica em delta.',
-      'O split payment ainda não incide (N6): nesta fase o cenário aceita AUTO ou INATIVO e o valor segregado é zero.',
+      'O split payment é caixa, não tributo: segrega o CBS/IBS do ano no pagamento. AUTO fica inativo em 2026 e 2027 e ativo para B2B a partir de 2028 (RFB); ATIVO simula a adesão facultativa de 2027; INATIVO desliga. O total pago e o custo não mudam.',
       'O preço-teto usa o custo líquido do baseline e o crédito do ano; o preço-piso usa a carga do transportador (ou o DAS e os insumos, no Simples). Gap positivo = não há faixa de acordo.',
       'A recomendação é direção de negociação, não garantia: o ganho com preço travado é hipótese e tem o outro lado no transportador (receita depois do tributo).',
       'A identidade de caixa é caixa líquido do transportador + caixa do Fisco + terceiros = desembolso; terceiros = taxas fora da base − desconto.',

@@ -842,3 +842,48 @@ acordo”. No repasse de 2033, `ΔCusto = 0` e `ΔCaixa = +9.792,81/mês`: a aç
 recomendação mostra os dois lados: o custo da pagadora cai R$ 85.785,00/ano, mas a receita do
 transportador depois do tributo cai R$ 7.148,75/mês. O campo `condicao` diz “se o transportador aceitar
 o preço travado” e o texto nunca chama o número de economia.
+
+### Split payment como parâmetro de caixa (N6)
+
+O split deixou de ser “a partir de 2027” e virou parâmetro do cenário:
+
+| Campo | Valores | Regra |
+|---|---|---|
+| `splitPayment` | `AUTO` (padrão), `ATIVO`, `INATIVO` | `AUTO`: 2026/2027 inativos, 2028+ ativos para B2B; `ATIVO`: adesão facultativa em 2027+; `INATIVO`: sempre fora |
+| `splitDataInicio` | `AAAA-MM-DD` | sobrescreve o modo: o ano/mês só entra se a data de pagamento for igual ou posterior |
+| `splitAbrangencia` | `B2B` (padrão), `TODOS` | `TODOS` liga o `AUTO` também fora do B2B |
+
+Cada linha traz o objeto `split`:
+
+| Campo | Valor |
+|---|---|
+| `ativo` | se o split incide no ano/operação |
+| `dataInicio` | data efetiva usada (`2027-01-01` no `ATIVO`, `2028-01-01` no `AUTO`) |
+| `valorSegregado` | `CBS + IBS` do ano quando ativo; 0 quando inativo |
+| `efeitoCusto` | sempre 0 — o tributo já está no bruto |
+| `efeitoCaixaPagadora` | sempre 0 no total; o dinheiro muda de destinatário |
+| `efeitoCaixaTransportador` | `−valorSegregado` |
+| `efeitoCaixaFisco` | `+valorSegregado` |
+| `comprovante` | “Exigir comprovante do PSP” |
+
+O split **não muda** `desembolso`, `custoLiq` nem `creditoAproveitavel`; muda o caixa do
+transportador e do Fisco. A identidade de caixa continua fechando:
+
+```
+caixaLiquidoTransportador + caixaFisco + terceiros = desembolso
+```
+
+Aceite (CT-e de 5.955,00, TDE, IRRF de 71,46):
+
+| Ano | Modo | `split.ativo` | `valorSegregado` | `liquidoTransportador` | `caixaFisco` |
+|---|---|---:|---:|---:|---:|
+| 2026 | `ATIVO` | false | 0,00 | 5.883,54 | 71,46 |
+| 2027 | `AUTO` | false | 0,00 | 5.883,54 | 71,46 |
+| 2027 | `ATIVO` | true | 506,18 | 5.377,36 | 577,64 |
+| 2028 | `AUTO` B2B | true | 506,18 | 5.377,36 | 577,64 |
+| 2028 | `AUTO` B2C | false | 0,00 | 5.883,54 | 71,46 |
+
+O `desembolso` é idêntico com o split ligado ou desligado; o líquido cai exatamente o valor
+segregado. O motor Java passou a receber `splitPayment`, `splitDataInicio` e `splitAbrangencia` no
+CT-e: o topo e o comparativo usam a mesma regra, e o `liquidoTransportador` do topo agora desconta o
+split (AUD-002/AUD-003). A recomendação `CONFERIR_DOCUMENTO` passa a disparar com o split ativo.

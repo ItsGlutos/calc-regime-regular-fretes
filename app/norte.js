@@ -44,6 +44,7 @@ export const MODOS_BASELINE = ['CALCULADO', 'INFORMADO']
 export const TIPOS_TRANSPORTADOR = ['TDE', 'TAC', 'SIMPLES', 'MEI']
 export const POLITICAS_PRECO = ['TRAVADO', 'REPASSE', 'NEGOCIADO']
 export const MODOS_SPLIT = ['AUTO', 'ATIVO', 'INATIVO']
+export const ABRANGENCIAS_SPLIT = ['B2B', 'TODOS']
 
 const ANO_MIN = 2025
 const ANO_MAX = 2033
@@ -93,6 +94,19 @@ function numeroDeTexto(valor) {
     entrada = entrada.replace(/\./g, '')
   }
   return Number(entrada)
+}
+
+/** Aceita data ISO `AAAA-MM-DD` com dia/mês reais. */
+function dataValida(valor) {
+  const entrada = texto(valor)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entrada)) return false
+  const [ano, mes, dia] = entrada.split('-').map(Number)
+  const data = new Date(Date.UTC(ano, mes - 1, dia))
+  return (
+    data.getUTCFullYear() === ano &&
+    data.getUTCMonth() === mes - 1 &&
+    data.getUTCDate() === dia
+  )
 }
 
 const ROTULOS_NUMERO = {
@@ -341,6 +355,77 @@ export function normalizarBaseline(entrada) {
   }
 }
 
+const COMPROVANTE_SPLIT = 'Exigir comprovante do PSP'
+
+/** Objeto `split` do contrato: o tributo sai do caixa, não do custo. */
+function detalharSplit({ ativo, dataInicio, valorSegregado }) {
+  const valor = ativo ? arredondar(valorSegregado) : 0
+  return {
+    ativo: Boolean(ativo),
+    dataInicio: dataInicio ?? null,
+    valorSegregado: valor,
+    efeitoCusto: 0,
+    efeitoCaixaPagadora: 0,
+    efeitoCaixaTransportador: arredondar(-valor),
+    efeitoCaixaFisco: valor,
+    comprovante: COMPROVANTE_SPLIT,
+  }
+}
+
+/**
+ * Split payment do ano (N6): segrega CBS/IBS do pagamento, sem mudar custo nem
+ * desembolso.
+ *
+ * - `AUTO`: 2026 e 2027 inativos; 2028+ ativos para B2B (ou TODOS).
+ * - `ATIVO`: ativo de 2027 em diante (adesão facultativa em 2027).
+ * - `INATIVO`: sempre fora.
+ * - `dataInicio` sobrescreve a regra: o ano/mês só entra se a data de pagamento
+ *   (mês representativo) for igual ou posterior.
+ * - 2026 nunca tem split: o destaque de 1% é compensado pelo transportador.
+ */
+export function calcularSplitDoAno({
+  ano,
+  mes,
+  cbs = 0,
+  ibs = 0,
+  tipoOperacao = 'B2B',
+  regra = null,
+}) {
+  if (!regra) return detalharSplit({ ativo: false, dataInicio: null, valorSegregado: 0 })
+
+  const modo = String(regra.modo ?? 'AUTO').toUpperCase()
+  if (modo === 'INATIVO' || Number(ano) <= 2026) {
+    return detalharSplit({ ativo: false, dataInicio: null, valorSegregado: 0 })
+  }
+
+  const valorIbsCbs = Number(cbs) + Number(ibs)
+  if (regra.dataInicio) {
+    const dataPagamento = `${ano}-${String(mes).padStart(2, '0')}-01`
+    const ativo = dataPagamento >= String(regra.dataInicio)
+    return detalharSplit({
+      ativo,
+      dataInicio: String(regra.dataInicio),
+      valorSegregado: ativo ? valorIbsCbs : 0,
+    })
+  }
+
+  if (modo === 'ATIVO') {
+    return detalharSplit({
+      ativo: true,
+      dataInicio: '2027-01-01',
+      valorSegregado: valorIbsCbs,
+    })
+  }
+
+  const abrangencia = String(regra.abrangencia ?? 'B2B').toUpperCase()
+  const ativo = Number(ano) >= 2028 && (abrangencia === 'TODOS' || tipoOperacao === 'B2B')
+  return detalharSplit({
+    ativo,
+    dataInicio: ativo ? '2028-01-01' : null,
+    valorSegregado: ativo ? valorIbsCbs : 0,
+  })
+}
+
 /**
  * Calcula o baseline a partir dos campos normalizados.
  *
@@ -356,7 +441,8 @@ export function normalizarBaseline(entrada) {
  * @param {number} [opcoes.proporcaoTributada] 0–100; padrão 100
  * @param {boolean} [opcoes.creditoDisponivel] padrão true
  * @param {boolean} [opcoes.incluirRetencoes] padrão true
- * @param {object} [opcoes.split] `{ ativo, valorSegregado }`
+ * @param {object} [opcoes.split] `{ ativo, valorSegregado }` para uma fatura informada
+ * @param {object|null} [opcoes.splitRegra] `{ modo, dataInicio, abrangencia }` do cenário
  * @returns {object} baseline com composição, crédito, caixa e identidade
  */
 export function calcularBaseline({
@@ -367,6 +453,7 @@ export function calcularBaseline({
   creditoDisponivel = true,
   incluirRetencoes = true,
   split: splitInformado = null,
+  splitRegra = null,
 }) {
   if (!baseline || typeof baseline !== 'object') {
     throw new BaselineInvalidoError('baseline', 'Envie o baseline normalizado.')
@@ -505,14 +592,22 @@ export function calcularBaseline({
     }
   }
 
-  // O split payment é N6; no baseline de hoje ele não existe. O parâmetro já
-  // entra na fórmula para o cenário consumir o mesmo caixa.
+  // O split payment é caixa, não tributo: segrega o CBS/IBS do ano no pagamento.
+  // A fatura informada pode trazer o valor; o cenário usa a regra do N6.
   const split = splitInformado
-    ? {
+    ? detalharSplit({
         ativo: Boolean(splitInformado.ativo),
-        valorSegregado: arredondar(splitInformado.valorSegregado ?? 0),
-      }
-    : { ativo: false, valorSegregado: 0 }
+        dataInicio: splitInformado.dataInicio ?? null,
+        valorSegregado: splitInformado.valorSegregado ?? 0,
+      })
+    : calcularSplitDoAno({
+        ano,
+        mes,
+        cbs,
+        ibs,
+        tipoOperacao: baseline.tipoOperacao,
+        regra: splitRegra,
+      })
   if (split.valorSegregado > bruto + 0.005) {
     throw new BaselineInvalidoError(
       'split',
@@ -675,11 +770,28 @@ export function normalizarCenario(entrada) {
       `Modo de split inválido. Use ${MODOS_SPLIT.join(', ')}.`,
     )
   }
-  if (splitPayment === 'ATIVO') {
+
+  const splitAbrangencia = texto(dados.splitAbrangencia ?? 'B2B').toUpperCase()
+  if (!ABRANGENCIAS_SPLIT.includes(splitAbrangencia)) {
     throw new BaselineInvalidoError(
-      'splitPayment',
-      'O split payment entra no N6; nesta fase use AUTO ou INATIVO.',
+      'splitAbrangencia',
+      `Abrangência do split inválida. Use ${ABRANGENCIAS_SPLIT.join(' ou ')}.`,
     )
+  }
+
+  let splitDataInicio = null
+  if (
+    dados.splitDataInicio !== undefined &&
+    dados.splitDataInicio !== null &&
+    texto(dados.splitDataInicio) !== ''
+  ) {
+    splitDataInicio = texto(dados.splitDataInicio)
+    if (!dataValida(splitDataInicio)) {
+      throw new BaselineInvalidoError(
+        'splitDataInicio',
+        'Data do split inválida. Use o formato AAAA-MM-DD.',
+      )
+    }
   }
 
   return {
@@ -689,6 +801,8 @@ export function normalizarCenario(entrada) {
     creditoDisponivel,
     incluirRetencoes,
     splitPayment,
+    splitDataInicio,
+    splitAbrangencia,
   }
 }
 
@@ -750,6 +864,7 @@ function linhaDaSerie({ ano, mes, baseline, cenario, delta, politicaPreco, ehBas
     caixaFisco: cenario.caixaFisco,
     caixaFiscoPagadora: cenario.caixaFiscoPagadora,
     split: cenario.split,
+    identidade: cenario.identidade,
     politicaPreco,
     ehBaseline,
     delta,
@@ -1005,6 +1120,8 @@ export function recomendar({ baseline, base, cenario, ano, breakEven: be, delta,
  * @param {boolean} [opcoes.creditoDisponivel]
  * @param {boolean} [opcoes.incluirRetencoes]
  * @param {'AUTO'|'ATIVO'|'INATIVO'} [opcoes.splitPayment]
+ * @param {string|null} [opcoes.splitDataInicio] `AAAA-MM-DD`; sobrescreve o AUTO
+ * @param {'B2B'|'TODOS'} [opcoes.splitAbrangencia]
  * @param {number|null} [opcoes.anoAlvo] ano da recomendação (padrão: próximo marco)
  */
 export function construirNorte({
@@ -1016,6 +1133,8 @@ export function construirNorte({
   creditoDisponivel = true,
   incluirRetencoes = true,
   splitPayment = 'AUTO',
+  splitDataInicio = null,
+  splitAbrangencia = 'B2B',
   anoMensal = null,
   anoAlvo = null,
 }) {
@@ -1037,11 +1156,22 @@ export function construirNorte({
       `Modo de split inválido. Use ${MODOS_SPLIT.join(', ')}.`,
     )
   }
-  if (split === 'ATIVO') {
+  const abrangencia = String(splitAbrangencia ?? 'B2B').toUpperCase()
+  if (!ABRANGENCIAS_SPLIT.includes(abrangencia)) {
     throw new BaselineInvalidoError(
-      'splitPayment',
-      'O split payment entra no N6; nesta fase use AUTO ou INATIVO.',
+      'splitAbrangencia',
+      `Abrangência do split inválida. Use ${ABRANGENCIAS_SPLIT.join(' ou ')}.`,
     )
+  }
+  let dataInicio = null
+  if (splitDataInicio !== undefined && splitDataInicio !== null && texto(splitDataInicio) !== '') {
+    dataInicio = texto(splitDataInicio)
+    if (!dataValida(dataInicio)) {
+      throw new BaselineInvalidoError(
+        'splitDataInicio',
+        'Data do split inválida. Use o formato AAAA-MM-DD.',
+      )
+    }
   }
 
   const diariaCenario = Number(diariaNegociada)
@@ -1053,7 +1183,12 @@ export function construirNorte({
   }
 
   const proporcao = Math.max(0, Math.min(100, Number(proporcaoTributada) || 0))
-  const opcoes = { proporcaoTributada: proporcao, creditoDisponivel, incluirRetencoes }
+  const opcoes = {
+    proporcaoTributada: proporcao,
+    creditoDisponivel,
+    incluirRetencoes,
+    splitRegra: { modo: split, dataInicio, abrangencia },
+  }
   // O baseline é o retrato de hoje: crédito disponível, retenção na fonte e
   // proporção cheia. As premissas do cenário valem só para os anos projetados.
   const base = calcularBaseline({ baseline, taxas })
@@ -1065,6 +1200,28 @@ export function construirNorte({
   }
   if (proporcao < 100) {
     avisos.push(`Proporção tributada de ${formatar(proporcao)}% aplicada ao crédito.`)
+  }
+  if (split === 'ATIVO') {
+    avisos.push(
+      'Split ATIVO: adesão facultativa em 2027; em 2026 não há split — o destaque de 1% é ' +
+        'compensado pelo transportador.',
+    )
+  } else if (split === 'AUTO') {
+    if (baseline.tipoOperacao === 'B2C') {
+      avisos.push(
+        'Para B2C, a data do split não está fixada; o padrão é não segregar. Confirme a regulamentação.',
+      )
+    } else {
+      avisos.push('Split AUTO: inativo em 2026 e 2027; obrigatório para B2B a partir de 2028 (RFB).')
+    }
+  } else {
+    avisos.push('Split INATIVO em todos os anos; a partir de 2028 o padrão B2B passa a segregar.')
+  }
+  if (dataInicio) {
+    avisos.push(
+      `Split a partir de ${dataBr(dataInicio)} (data informada); o total pago não muda, mas o ` +
+        'transportador recebe menos.',
+    )
   }
   if (
     politica === 'REPASSE' &&
@@ -1235,6 +1392,12 @@ export function construirNorte({
   const linhaDoAnoMensal = anos.find((linha) => linha.ano === anoMensalNumero)
   const linhaAlvo = anos.find((linha) => linha.ano === anoAlvoNumero)
   const cenarioAlvo = cenarios.get(anoAlvoNumero)
+  if (split === 'AUTO' && baseline.tipoOperacao !== 'B2C' && anoAlvoNumero >= 2028) {
+    avisos.push(
+      `Split obrigatório entre empresas a partir de 2028 (RFB); em ${anoAlvoNumero} o valor ` +
+        `segregado é R$ ${formatar(linhaAlvo.split.valorSegregado)}.`,
+    )
+  }
   const recomendacoes = recomendar({
     baseline,
     base,
@@ -1268,6 +1431,8 @@ export function construirNorte({
     creditoDisponivel: Boolean(creditoDisponivel),
     incluirRetencoes: Boolean(incluirRetencoes),
     splitPayment: split,
+    splitDataInicio: dataInicio,
+    splitAbrangencia: abrangencia,
     avisos,
   }
 }

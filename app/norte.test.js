@@ -358,11 +358,13 @@ test('montarDelta calcula os percentuais sobre o baseline', () => {
   assert.equal(delta.caixaPct, 0)
 })
 
-test('o cenário recusa política inválida, preço negociado zero e split ativo', () => {
+test('o cenário recusa política inválida, preço negociado zero e proporção fora da faixa', () => {
   const casos = [
     [{ politicaPreco: 'OUTRA' }, 'politicaPreco'],
     [{ politicaPreco: 'NEGOCIADO' }, 'diariaNegociada'],
-    [{ splitPayment: 'ATIVO' }, 'splitPayment'],
+    [{ splitPayment: 'OUTRO' }, 'splitPayment'],
+    [{ splitAbrangencia: 'TODOS_OS_DOIS' }, 'splitAbrangencia'],
+    [{ splitDataInicio: '2027-02-30' }, 'splitDataInicio'],
     [{ proporcaoTributada: 150 }, 'proporcaoTributada'],
   ]
   for (const [entrada, campo] of casos) {
@@ -601,6 +603,135 @@ test('calcularBreakEven expõe piso, teto e gap a partir do cenário', () => {
   perto(be.gap, 0)
   perto(be.transportador.variacao, 498.75)
 })
+
+/* ------------------------------------------------------------------ */
+/* N6 — split payment como parâmetro de caixa                          */
+/* ------------------------------------------------------------------ */
+
+function norteFatura5955(extraCenario = {}, extraBaseline = {}) {
+  const baseline = normalizarBaseline({
+    ano: 2026,
+    mes: 11,
+    dias: 19,
+    diaria: 3500,
+    modo: 'INFORMADO',
+    valorFrete: 5955,
+    icms: 416.85,
+    pis: 98.26,
+    cofins: 452.58,
+    creditoTomado: 967.69,
+    retencoes: { irrf: 71.46 },
+    perfil: 'REGIME_REGULAR',
+    tipoTransportador: 'TDE',
+    regimePagadora: 'NAO_CUMULATIVO',
+    tipoOperacao: 'B2B',
+    ...extraBaseline,
+  })
+  return construirNorte({
+    baseline,
+    taxas: taxasDeTeste(),
+    ...normalizarCenario(extraCenario),
+    anoMensal: extraCenario.anoMensal,
+    anoAlvo: extraCenario.anoAlvo,
+  })
+}
+
+test('N6: 2026 não tem split nem com ATIVO; líquido de 5.883,54', () => {
+  const resultado = norteFatura5955({ splitPayment: 'ATIVO', anoAlvo: 2026 })
+  const linha = resultado.anos.find((item) => item.ano === 2026)
+  assert.equal(linha.split.ativo, false)
+  assert.equal(linha.split.valorSegregado, 0)
+  perto(linha.liquidoTransportador, 5883.54)
+  perto(linha.desembolso, 5955)
+  assert.equal(linha.identidade.fecha, true)
+})
+
+test('N6: 2027 AUTO não segrega e mantém o líquido de 5.883,54', () => {
+  const resultado = norteFatura5955({ splitPayment: 'AUTO', anoAlvo: 2027 })
+  const linha = resultado.anos.find((item) => item.ano === 2027)
+  assert.equal(linha.split.ativo, false)
+  assert.equal(linha.split.valorSegregado, 0)
+  perto(linha.liquidoTransportador, 5883.54)
+  assert.match(resultado.avisos.join(' '), /2027/)
+})
+
+test('N6: 2027 ATIVO segrega 506,18 e o líquido cai para 5.377,36', () => {
+  const resultado = norteFatura5955({ splitPayment: 'ATIVO', anoAlvo: 2027 })
+  const linha = resultado.anos.find((item) => item.ano === 2027)
+  assert.equal(linha.split.ativo, true)
+  perto(linha.split.valorSegregado, 506.18)
+  perto(linha.liquidoTransportador, 5377.36)
+  perto(linha.caixaFisco, 577.64)
+  perto(linha.desembolso, 5955)
+  assert.equal(linha.identidade.fecha, true)
+  assert.equal(linha.split.efeitoCusto, 0)
+  assert.equal(linha.split.efeitoCaixaPagadora, 0)
+  perto(linha.split.efeitoCaixaTransportador, -506.18)
+  perto(linha.split.efeitoCaixaFisco, 506.18)
+  assert.equal(linha.split.comprovante, 'Exigir comprovante do PSP')
+})
+
+test('N6: 2028 AUTO segrega para B2B e não para B2C', () => {
+  const b2b = norteFatura5955({ splitPayment: 'AUTO', anoAlvo: 2028 })
+  const linhaB2b = b2b.anos.find((item) => item.ano === 2028)
+  assert.equal(linhaB2b.split.ativo, true)
+  perto(linhaB2b.split.valorSegregado, 506.18)
+  perto(linhaB2b.liquidoTransportador, 5377.36)
+
+  const b2c = norteFatura5955(
+    { splitPayment: 'AUTO', anoAlvo: 2028 },
+    { tipoOperacao: 'B2C' },
+  )
+  const linhaB2c = b2c.anos.find((item) => item.ano === 2028)
+  assert.equal(linhaB2c.split.ativo, false)
+  assert.equal(linhaB2c.split.valorSegregado, 0)
+})
+
+test('N6: o split não muda desembolso, custo nem crédito', () => {
+  const sem = norteFatura5955({ splitPayment: 'INATIVO', anoAlvo: 2027 })
+  const com = norteFatura5955({ splitPayment: 'ATIVO', anoAlvo: 2027 })
+  const a = sem.anos.find((item) => item.ano === 2027)
+  const b = com.anos.find((item) => item.ano === 2027)
+  perto(a.desembolso, b.desembolso, 0)
+  perto(a.custoLiq, b.custoLiq, 0)
+  perto(a.creditoAproveitavel, b.creditoAproveitavel, 0)
+  perto(a.liquidoTransportador - b.liquidoTransportador, 506.18)
+  perto(b.caixaFisco - a.caixaFisco, 506.18)
+})
+
+test('N6: splitDataInicio e abrangência TODOS controlam o ano e o mês', () => {
+  const depois = norteFatura5955({
+    splitPayment: 'AUTO',
+    splitDataInicio: '2028-12-01',
+    anoAlvo: 2028,
+    anoMensal: 2028,
+  })
+  assert.equal(depois.anos.find((item) => item.ano === 2028).split.ativo, false)
+  assert.equal(depois.meses.find((item) => item.mes === 11).split.ativo, false)
+  assert.equal(depois.meses.find((item) => item.mes === 12).split.ativo, true)
+  perto(depois.meses.find((item) => item.mes === 12).split.valorSegregado, 506.18)
+
+  const b2cTodos = norteFatura5955(
+    { splitPayment: 'AUTO', splitAbrangencia: 'TODOS', anoAlvo: 2028 },
+    { tipoOperacao: 'B2C' },
+  )
+  assert.equal(b2cTodos.anos.find((item) => item.ano === 2028).split.ativo, true)
+})
+
+test('N6: split ativo gera CONFERIR_DOCUMENTO; INATIVO não gera', () => {
+  const com = norte({ anoAlvo: 2033, splitPayment: 'ATIVO' })
+  const conf = com.recomendacoes.find((rec) => rec.acao === 'CONFERIR_DOCUMENTO')
+  assert.ok(conf, 'esperava CONFERIR_DOCUMENTO com split ativo')
+  assert.ok(conf.valor > 0)
+  assert.match(conf.texto, /comprovante do split payment/)
+
+  const sem = norte({ anoAlvo: 2033, splitPayment: 'INATIVO' })
+  assert.equal(
+    sem.recomendacoes.some((rec) => rec.acao === 'CONFERIR_DOCUMENTO'),
+    false,
+  )
+})
+
 
 
 test('ano da visão mensal fora do horizonte é recusado', () => {
