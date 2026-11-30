@@ -1642,12 +1642,13 @@ async function norte(entrada) {
       taxas,
       ...cenario,
       anoMensal: entrada?.anoMensal ?? entrada?.cenario?.anoMensal ?? null,
+      anoAlvo: entrada?.anoAlvo ?? entrada?.cenario?.anoAlvo ?? null,
     })
   } catch (erro) {
     traduzir(erro)
   }
 
-  const { serie, anos, meses } = resultado
+  const { serie, anos, meses, breakEven, recomendacoes } = resultado
   const { avisos: avisosDoBaseline, ...baseline } = resultado.baseline
   const avisos = resultado.avisos.length > 0 ? resultado.avisos : avisosDoBaseline
   return {
@@ -1656,6 +1657,9 @@ async function norte(entrada) {
     anos,
     meses,
     anoMensal: resultado.anoMensal,
+    anoAlvo: resultado.anoAlvo,
+    breakEven,
+    recomendacoes,
     normalizacao: resultado.normalizacao,
     cenario: {
       politicaPreco: resultado.politicaPreco,
@@ -1676,6 +1680,8 @@ async function norte(entrada) {
       'A série anual usa dias normalizados (dias × 12); a visão calendário usa os dias úteis reais do ano e serve para ver o efeito dos feriados, não para comparar tributo.',
       'A soma dos 12 meses é igual ao ano; o delta headline é o anual normalizado (deltaAnual) e o mensal fica em delta.',
       'O split payment ainda não incide (N6): nesta fase o cenário aceita AUTO ou INATIVO e o valor segregado é zero.',
+      'O preço-teto usa o custo líquido do baseline e o crédito do ano; o preço-piso usa a carga do transportador (ou o DAS e os insumos, no Simples). Gap positivo = não há faixa de acordo.',
+      'A recomendação é direção de negociação, não garantia: o ganho com preço travado é hipótese e tem o outro lado no transportador (receita depois do tributo).',
       'A identidade de caixa é caixa líquido do transportador + caixa do Fisco + terceiros = desembolso; terceiros = taxas fora da base − desconto.',
     ],
     fonte: {

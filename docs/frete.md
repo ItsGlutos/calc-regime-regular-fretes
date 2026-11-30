@@ -779,7 +779,7 @@ Aceite (3.500/dia, 19 dias, SP → BA, regular, TDE, Lucro Real, B2B):
 | 2033 | repasse | 76.292,81 | 0,00 | +9.792,81 | +9.792,81 |
 
 A série é sempre de 2026 a 2033, com `ehBaseline: true` na linha do ano-base. O `baseline` continua
-voltando junto na resposta. O split payment e o piso do Simples ficam para o N4/N6.
+voltando junto na resposta. O split payment fica para o N6.
 
 ### Série mensal e anual normalizada (N3)
 
@@ -807,6 +807,38 @@ A soma dos 12 meses é **igual** ao ano, no normalizado e no calendário. Aceite
 A diferença de 87.500,00 em 2026 é calendário (um dia a mais por mês útil), não tributo. Por isso a
 headline usa `deltaAnual`; a visão calendário serve para ver feriados e escala, não para comparar a reforma.
 
+### Ponto de equilíbrio e recomendação (N4)
 
+Cada ano ganha um `breakEven` e a resposta traz `breakEven` + `recomendacoes[]` do `anoAlvo` (padrão: o
+próximo marco — 2027 para um baseline de 2026). O ponto de equilíbrio separa os dois lados:
 
+| Campo | Fórmula | Leitura |
+|---|---|---|
+| `precoTeto` | `baseline.custoLiq ÷ (1 − creditoPct do ano)` | o preço máximo que mantém o custo líquido de hoje |
+| `diariaTeto` | `precoTeto ÷ baseline.dias` | o mesmo teto em R$/dia |
+| `variacaoPct` | `(precoTeto ÷ baseline.bruto − 1) × 100` | quanto a diária pode subir (ou precisa cair) |
+| `precoPiso` | carga: `bruto × (1 − carga base) ÷ (1 − carga do ano)`; Simples: `bruto × (1 − DAS + insumos × (fator − 1)) ÷ (1 − DAS)` | o preço que preserva a receita do transportador |
+| `gap` | `precoPiso − precoTeto` | positivo = não há faixa de acordo |
+| `data` | `AAAA-01-01` | o marco que dispara o novo crédito |
+| `transportador` | `bruto − carga` (ou `bruto − DAS`) hoje e no ano | o outro lado do “ganho” do preço travado |
 
+As ações são `PAGAR_ATE`, `RENEGOCIAR`, `PROVISIONAR_CAIXA`, `TROCAR_REGIME`, `MANTER` e
+`CONFERIR_DOCUMENTO`, todas com `valor`, `unidade`, `data`, `texto`, `impactoAnual` e `condicao`.
+`TROCAR_REGIME` aparece quando o piso do transportador fica acima do teto da pagadora: aí o texto diz
+“não há faixa de acordo” e abre o gap.
+
+Aceite (19 dias, 3.500/dia, regular, Lucro Real, B2B, preço travado):
+
+| Ano | `precoTeto` | `diariaTeto` | `variacaoPct` | Ação |
+|---|---:|---:|---:|---|
+| 2027 | 65.909,76 | 3.468,93 | −0,89% | `RENEGOCIAR` até 31/12/2026 |
+| 2033 | 76.292,81 | 4.015,41 | +14,73% | `PAGAR_ATE` a partir de 2033-01-01 |
+
+No Simples/DAS com `dasTotal = 12` e `insumos = 60`, 2033: `precoPiso = 73.176,91` acima do
+`precoTeto = 67.857,14`; `gap = 5.319,77` e a recomendação é `TROCAR_REGIME` com “não há faixa de
+acordo”. No repasse de 2033, `ΔCusto = 0` e `ΔCaixa = +9.792,81/mês`: a ação é `PROVISIONAR_CAIXA`.
+
+**AUD-007.** O ganho de 2033 com preço travado é **hipótese de negociação**, não economia garantida. A
+recomendação mostra os dois lados: o custo da pagadora cai R$ 85.785,00/ano, mas a receita do
+transportador depois do tributo cai R$ 7.148,75/mês. O campo `condicao` diz “se o transportador aceitar
+o preço travado” e o texto nunca chama o número de economia.

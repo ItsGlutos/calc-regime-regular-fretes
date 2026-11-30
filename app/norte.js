@@ -756,6 +756,242 @@ function linhaDaSerie({ ano, mes, baseline, cenario, delta, politicaPreco, ehBas
   }
 }
 
+/** Próximo marco relevante depois do ano-base (datas de virada da reforma). */
+function proximoMarco(anoBase) {
+  return [2027, 2028, 2029, 2033].find((marco) => marco > Number(anoBase)) ?? 2033
+}
+
+const moeda = (valor) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(valor) || 0)
+
+/** `2026-12-31` → `31/12/2026`. */
+function dataBr(iso) {
+  const [ano, mes, dia] = String(iso).split('-')
+  return `${dia}/${mes}/${ano}`
+}
+
+/**
+ * Receita do transportador depois do tributo do documento: `bruto − carga
+ * efetiva` no regime regular e `bruto − DAS` no Simples/MEI.
+ */
+function receitaLiquidaDoTransportador(baseline, calculado) {
+  const temDas = baseline.dasTotal !== null && baseline.dasTotal !== undefined
+  if (temDas && (baseline.perfil === 'SIMPLES_DAS' || baseline.perfil === 'AUTONOMO_MEI')) {
+    return arredondar(calculado.bruto - calculado.das)
+  }
+  return arredondar(calculado.bruto - calculado.cargaEfetiva)
+}
+
+/**
+ * Ponto de equilíbrio do ano (N4).
+ *
+ * - `precoTeto` é o preço que mantém o custo líquido do baseline: o preço atual
+ *   da pagadora dividido pelo crédito que o cenário transfere.
+ * - `precoPiso` é o preço que preserva a receita do transportador depois da
+ *   carga. No regime regular é `bruto × (1 − carga base) ÷ (1 − carga do ano)`.
+ *   No Simples/MEI o piso usa o DAS e a parcela de insumos: a carga do
+ *   transportador não é o destaque do documento, então o repasse cheio daria um
+ *   piso falso.
+ * - `gap` é `piso − teto`; positivo significa que não há faixa de acordo: o
+ *   transportador precisa de mais do que a pagadora pode pagar sem piorar.
+ *
+ * O efeito no transportador é publicado junto porque o “ganho” do preço travado
+ * é uma hipótese de negociação, não uma economia garantida (AUD-007).
+ */
+export function calcularBreakEven({ baseline, base, cenario, ano }) {
+  const anoNumero = Number(ano ?? cenario.ano)
+  const custoBase = Number(base.custoLiq)
+  const creditoCenario = Number(cenario.creditoPct)
+  const temCredito = Number.isFinite(creditoCenario) && creditoCenario < 100
+  const precoTeto =
+    custoBase > 0 && temCredito ? arredondar(custoBase / (1 - creditoCenario / 100)) : null
+  const diariaTeto = precoTeto === null ? null : arredondar(precoTeto / baseline.dias)
+  const variacaoPct =
+    precoTeto === null || !base.bruto ? null : quatro((precoTeto / base.bruto - 1) * 100)
+
+  let precoPiso = null
+  let fontePiso = null
+  if (baseline.perfil === 'SIMPLES_DAS' || baseline.perfil === 'AUTONOMO_MEI') {
+    const temDas = baseline.dasTotal !== null && baseline.dasTotal !== undefined
+    const temInsumos = baseline.insumos !== null && baseline.insumos !== undefined
+    if (temDas && temInsumos && Number(baseline.dasTotal) > 0 && Number(baseline.dasTotal) < 100) {
+      const fator = fatorRepasse(base.cargaEfetivaPct, cenario.cargaEfetivaPct) ?? 1
+      const das = Number(baseline.dasTotal) / 100
+      const insumos = Number(baseline.insumos) / 100
+      // P = bruto × (1 − DAS + insumos × (fator − 1)) ÷ (1 − DAS): preserva a
+      // margem quando o custo dos insumos acompanha a carga do frete.
+      precoPiso = arredondar((base.bruto * (1 - das + insumos * (fator - 1))) / (1 - das))
+      fontePiso = 'margem'
+    }
+  } else {
+    const cargaBase = Number(base.cargaEfetivaPct)
+    const cargaAno = Number(cenario.cargaEfetivaPct)
+    if (cargaAno < 100) {
+      precoPiso = arredondar((base.bruto * (1 - cargaBase / 100)) / (1 - cargaAno / 100))
+      fontePiso = 'carga'
+    }
+  }
+
+  const gap = precoPiso === null || precoTeto === null ? null : arredondar(precoPiso - precoTeto)
+  const receitaHoje = receitaLiquidaDoTransportador(baseline, base)
+  const receitaAno = receitaLiquidaDoTransportador(baseline, cenario)
+
+  return {
+    ano: anoNumero,
+    bruto: base.bruto,
+    custoBase,
+    creditoPct: creditoCenario,
+    cargaBase: base.cargaEfetivaPct,
+    cargaAno: cenario.cargaEfetivaPct,
+    precoTeto,
+    diariaTeto,
+    variacaoPct,
+    precoPiso,
+    fontePiso,
+    gap,
+    data: `${anoNumero}-01-01`,
+    transportador: {
+      hoje: receitaHoje,
+      ano: receitaAno,
+      variacao: arredondar(receitaAno - receitaHoje),
+    },
+  }
+}
+
+/**
+ * Recomendações acionáveis do ano escolhido (N4).
+ *
+ * A ordem é a de leitura: primeiro o conflito de faixa (piso acima do teto),
+ * depois o caixa, depois o preço. Toda ação leva `data`, `impactoAnual` e uma
+ * `condicao`; o `MANTER` é o único que pode ser neutro.
+ */
+export function recomendar({ baseline, base, cenario, ano, breakEven: be, delta, deltaAnual, split }) {
+  const acoes = []
+  const precoAtual = base.bruto
+  const acrescentar = (acao, campos) => {
+    acoes.push({
+      id: `R${acoes.length + 1}`,
+      acao,
+      valor: 0,
+      unidade: 'MES',
+      data: be.data,
+      texto: '',
+      impactoAnual: 0,
+      condicao: null,
+      ...campos,
+    })
+  }
+
+  if (!(base.custoLiq > 0)) {
+    acrescentar('MANTER', {
+      texto:
+        'Baseline sem custo líquido: não há ponto de equilíbrio. Confira o crédito, a proporção ' +
+        'tributada e o valor do frete.',
+      condicao: 'baseline sem custo',
+    })
+    return acoes
+  }
+
+  if (be.precoTeto === null) {
+    acrescentar('MANTER', {
+      texto:
+        'O cenário aproveita 100% do frete como crédito: não há preço-teto. Confira a proporção ' +
+        'tributada e o regime da pagadora.',
+      condicao: 'crédito de 100% no cenário',
+    })
+    return acoes
+  }
+
+  if (be.precoTeto < 0) {
+    acrescentar('CONFERIR_DOCUMENTO', {
+      texto:
+        'O crédito do cenário é maior que o custo: o preço-teto não é aplicável. Verifique a ' +
+        'proporção tributada.',
+      condicao: 'crédito acima do custo',
+    })
+    return acoes
+  }
+
+  const semFaixa = be.gap !== null && be.gap > 0.005
+  const custoNeutro = Math.abs(deltaAnual.custo) <= 0.005
+  const caixaEntra = deltaAnual.caixa > 0.005
+
+  if (semFaixa) {
+    acrescentar('TROCAR_REGIME', {
+      valor: be.gap,
+      texto:
+        `Atenção: não há faixa de acordo. O piso do transportador é ${moeda(be.precoPiso)} e o seu teto é ` +
+        `${moeda(be.precoTeto)}. Gap de ${moeda(be.gap)}/mês. Renegocie escopo, regime ou prazo — ` +
+        'ou contrate um transportador com carga menor.',
+      impactoAnual: arredondar(be.gap * 12),
+      condicao: 'se o preço não mudar',
+    })
+  } else if (custoNeutro && caixaEntra) {
+    acrescentar('PROVISIONAR_CAIXA', {
+      valor: delta.caixa,
+      texto:
+        `O custo líquido não muda, mas o caixa sai: provisione ${moeda(delta.caixa)}/mês ` +
+        `(${moeda(deltaAnual.caixa)}/ano). O desembolso sobe porque o preço embute a carga; ` +
+        'o crédito devolve a diferença na apuração.',
+      impactoAnual: deltaAnual.caixa,
+      condicao: 'se o transportador repassar a carga',
+    })
+  } else if (be.precoTeto < precoAtual - 0.005) {
+    const prazo = `${ano - 1}-12-31`
+    acrescentar('RENEGOCIAR', {
+      valor: be.precoTeto,
+      diaria: be.diariaTeto,
+      data: prazo,
+      texto:
+        `Ação: renegocie para até ${moeda(be.precoTeto)} (${moeda(be.diariaTeto)}/dia) até ` +
+        `${dataBr(prazo)}. Acima disso, seu custo líquido em ${ano} sobe ` +
+        `${moeda(deltaAnual.custo)}/ano.`,
+      impactoAnual: deltaAnual.custo,
+      condicao: 'se o preço não mudar',
+    })
+  } else if (be.precoTeto > precoAtual + 0.005) {
+    const efeito = be.transportador.variacao
+    const ladoTransportador =
+      efeito < -0.005
+        ? `a receita do transportador depois do tributo cai ${moeda(Math.abs(efeito))}/mês`
+        : efeito > 0.005
+          ? `a receita do transportador depois do tributo sobe ${moeda(efeito)}/mês`
+          : 'a receita do transportador depois do tributo não muda'
+    acrescentar('PAGAR_ATE', {
+      valor: be.precoTeto,
+      diaria: be.diariaTeto,
+      texto:
+        `Ação: pague até ${moeda(be.precoTeto)} (${moeda(be.diariaTeto)}/dia) a partir de ${be.data} ` +
+        'sem aumentar seu custo. ' +
+        `Hipótese: com o preço travado em ${moeda(precoAtual)}, seu custo cai ` +
+        `${moeda(Math.abs(deltaAnual.custo))}/ano; ${ladoTransportador} — é divisão de ganho, ` +
+        'não um ganho garantido.',
+      impactoAnual: deltaAnual.custo,
+      condicao: 'se o transportador aceitar o preço travado',
+    })
+  } else {
+    acrescentar('MANTER', {
+      texto:
+        `O contrato está neutro em ${ano}: o preço-teto (${moeda(be.precoTeto)}) está no nível do ` +
+        'preço atual. Reavalie no próximo marco.',
+      condicao: 'preço e crédito estáveis',
+    })
+  }
+
+  if (split?.ativo) {
+    acrescentar('CONFERIR_DOCUMENTO', {
+      valor: arredondar(split.valorSegregado ?? 0),
+      texto:
+        `Exija o comprovante do split payment de ${moeda(split.valorSegregado)} antes de pagar. ` +
+        'O valor total não muda; muda quem recebe e quando.',
+      impactoAnual: 0,
+      condicao: 'split payment ativo',
+    })
+  }
+
+  return acoes
+}
+
 /**
  * Constrói o norte: o baseline do ano-base e a série de 2026 a 2033 com os três
  * deltas. O cenário herda a operação do baseline e só varia o preço.
@@ -769,6 +1005,7 @@ function linhaDaSerie({ ano, mes, baseline, cenario, delta, politicaPreco, ehBas
  * @param {boolean} [opcoes.creditoDisponivel]
  * @param {boolean} [opcoes.incluirRetencoes]
  * @param {'AUTO'|'ATIVO'|'INATIVO'} [opcoes.splitPayment]
+ * @param {number|null} [opcoes.anoAlvo] ano da recomendação (padrão: próximo marco)
  */
 export function construirNorte({
   baseline,
@@ -780,6 +1017,7 @@ export function construirNorte({
   incluirRetencoes = true,
   splitPayment = 'AUTO',
   anoMensal = null,
+  anoAlvo = null,
 }) {
   if (!baseline || typeof baseline !== 'object') {
     throw new BaselineInvalidoError('baseline', 'Envie o baseline normalizado.')
@@ -838,6 +1076,18 @@ export function construirNorte({
         'Informe dasTotal para o piso correto.',
     )
   }
+  if (
+    (baseline.perfil === 'SIMPLES_DAS' || baseline.perfil === 'AUTONOMO_MEI') &&
+    (baseline.dasTotal === null ||
+      baseline.dasTotal === undefined ||
+      baseline.insumos === null ||
+      baseline.insumos === undefined)
+  ) {
+    avisos.push(
+      'Simples/MEI sem DAS e insumos: o piso do transportador não é calculado e o gap fica sem resposta. ' +
+        'Informe dasTotal e insumos para o piso pela margem.',
+    )
+  }
 
   const anoBasePadrao = ANOS_NORTE.includes(Number(baseline.ano))
     ? Number(baseline.ano)
@@ -848,6 +1098,15 @@ export function construirNorte({
     throw new BaselineInvalidoError(
       'anoMensal',
       `Ano da visão mensal inválido. Use ${ANOS_NORTE.join(', ')}.`,
+    )
+  }
+
+  const anoAlvoNumero =
+    anoAlvo === undefined || anoAlvo === null ? proximoMarco(Number(baseline.ano)) : Number(anoAlvo)
+  if (!Number.isInteger(anoAlvoNumero) || !ANOS_NORTE.includes(anoAlvoNumero)) {
+    throw new BaselineInvalidoError(
+      'anoAlvo',
+      `Ano da recomendação inválido. Use ${ANOS_NORTE.join(', ')}.`,
     )
   }
 
@@ -896,17 +1155,20 @@ export function construirNorte({
     caixaFisco: arredondar(linha.caixaFisco * 12),
   })
 
+  const cenarios = new Map()
   const anos = ANOS_NORTE.map((ano) => {
     const referencia = referenciaDoAno(ano)
     const bruto = precoDoAno(ano, referencia)
     const cenario = cenarioDoAno(ano, referencia, bruto)
+    cenarios.set(ano, cenario)
     const calendario = calendarioDoAno(ano, 'UTEIS')
+    const delta = montarDelta(base, cenario)
     const linha = linhaDaSerie({
       ano,
       mes: baseline.mes,
       baseline,
       cenario,
-      delta: montarDelta(base, cenario),
+      delta,
       politicaPreco: politica,
       ehBaseline: ano === Number(baseline.ano),
     })
@@ -930,6 +1192,7 @@ export function construirNorte({
       totalAnoNormalizado: arredondar(cenario.bruto * 12),
       totalAnoCalendario,
       deltaAnual: montarDelta(anualizar(base), anualizar(cenario)),
+      breakEven: calcularBreakEven({ baseline, base, cenario, ano }),
     }
   })
 
@@ -970,6 +1233,18 @@ export function construirNorte({
   })
 
   const linhaDoAnoMensal = anos.find((linha) => linha.ano === anoMensalNumero)
+  const linhaAlvo = anos.find((linha) => linha.ano === anoAlvoNumero)
+  const cenarioAlvo = cenarios.get(anoAlvoNumero)
+  const recomendacoes = recomendar({
+    baseline,
+    base,
+    cenario: cenarioAlvo,
+    ano: anoAlvoNumero,
+    breakEven: linhaAlvo.breakEven,
+    delta: linhaAlvo.delta,
+    deltaAnual: linhaAlvo.deltaAnual,
+    split: cenarioAlvo.split,
+  })
 
   return {
     baseline: base,
@@ -977,6 +1252,9 @@ export function construirNorte({
     anos,
     meses,
     anoMensal: anoMensalNumero,
+    anoAlvo: anoAlvoNumero,
+    breakEven: linhaAlvo.breakEven,
+    recomendacoes,
     normalizacao: {
       dias: baseline.dias,
       diasNormalizadosAno: baseline.dias * 12,

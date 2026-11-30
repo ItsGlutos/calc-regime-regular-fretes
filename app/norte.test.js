@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {
   BaselineInvalidoError,
   calcularBaseline,
+  calcularBreakEven,
   construirNorte,
   montarDelta,
   normalizarBaseline,
@@ -234,6 +235,7 @@ function norte(extraCenario = {}, extraBaseline = {}) {
     baseline,
     taxas: taxasDeTeste(),
     anoMensal: extraCenario.anoMensal,
+    anoAlvo: extraCenario.anoAlvo,
     ...normalizarCenario(extraCenario),
   })
 }
@@ -456,6 +458,150 @@ test('serieAnual e serieMensal expõem o mesmo motor', () => {
   assert.equal(meses.length, 12)
   assert.equal(meses[0].ano, 2027)
 })
+
+/* ------------------------------------------------------------------ */
+/* N4 — ponto de equilíbrio e recomendação                             */
+/* ------------------------------------------------------------------ */
+
+test('2027 travado: teto de 65.909,76, diária de 3.468,93 e variação de −0,89%', () => {
+  const resultado = norte({ anoAlvo: 2027 })
+  const be = resultado.breakEven
+  assert.equal(be.ano, 2027)
+  perto(be.precoTeto, 65909.76)
+  perto(be.diariaTeto, 3468.93)
+  perto(be.variacaoPct, -0.8876, 0.0001)
+  perto(be.precoPiso, 65909.76)
+  perto(be.gap, 0)
+  assert.equal(be.data, '2027-01-01')
+
+  const acao = resultado.recomendacoes.find((rec) => rec.acao === 'RENEGOCIAR')
+  assert.ok(acao, 'esperava RENEGOCIAR em 2027')
+  assert.match(acao.texto, /renegocie para até R\$\s65\.909,76/)
+  assert.match(acao.texto, /31\/12\/2026/)
+  assert.equal(acao.data, '2026-12-31')
+  perto(acao.impactoAnual, 5985)
+})
+
+test('2033 travado: teto de 76.292,81, diária de 4.015,41 e variação de +14,73%', () => {
+  const resultado = norte({ anoAlvo: 2033 })
+  const be = resultado.breakEven
+  assert.equal(be.ano, 2033)
+  perto(be.precoTeto, 76292.81)
+  perto(be.diariaTeto, 4015.41)
+  perto(be.variacaoPct, 14.726, 0.0001)
+  perto(be.precoPiso, 76292.81)
+  perto(be.gap, 0)
+  assert.equal(be.data, '2033-01-01')
+
+  const acao = resultado.recomendacoes.find((rec) => rec.acao === 'PAGAR_ATE')
+  assert.ok(acao, 'esperava PAGAR_ATE em 2033')
+  assert.match(acao.texto, /pague até R\$\s76\.292,81/)
+  assert.match(acao.texto, /2033-01-01/)
+  assert.match(acao.texto, /Hipótese/)
+  assert.match(acao.texto, /preço travado/)
+  perto(acao.impactoAnual, -85785)
+})
+
+test('AUD-007: o ganho do preço travado mostra o outro lado do transportador', () => {
+  const resultado = norte({ anoAlvo: 2033 })
+  const be = resultado.breakEven
+  perto(be.transportador.hoje, 55693.75)
+  perto(be.transportador.ano, 48545)
+  perto(be.transportador.variacao, -7148.75)
+
+  const acao = resultado.recomendacoes.find((rec) => rec.acao === 'PAGAR_ATE')
+  assert.match(acao.texto, /R\$\s7\.148,75\/mês/)
+  assert.match(acao.texto, /divisão de ganho/)
+  assert.equal(acao.condicao, 'se o transportador aceitar o preço travado')
+  for (const rec of resultado.recomendacoes) {
+    assert.doesNotMatch(rec.texto, /economia/i)
+  }
+})
+
+test('Simples/DAS 2033: piso acima do teto e sem faixa de acordo', () => {
+  const resultado = norte(
+    { anoAlvo: 2033 },
+    { perfil: 'SIMPLES_DAS', tipoTransportador: 'SIMPLES', dasTotal: 12, insumos: 60 },
+  )
+  const be = resultado.breakEven
+  perto(be.precoTeto, 67857.14)
+  perto(be.precoPiso, 73176.91)
+  assert.ok(be.precoPiso > be.precoTeto)
+  assert.ok(be.gap > 0)
+  perto(be.gap, 5319.77)
+  assert.equal(be.fontePiso, 'margem')
+
+  const acao = resultado.recomendacoes.find((rec) => rec.acao === 'TROCAR_REGIME')
+  assert.ok(acao, 'esperava TROCAR_REGIME no Simples com gap')
+  assert.match(acao.texto, /não há faixa de acordo/)
+  assert.match(acao.texto, /R\$\s5\.319,77/)
+  perto(acao.impactoAnual, 63837.24)
+})
+
+test('repasse 2033: custo neutro e caixa positivo pedem provisionamento', () => {
+  const resultado = norte({ anoAlvo: 2033, politicaPreco: 'REPASSE' })
+  const linha = linhaDe(resultado, 2033)
+  perto(linha.deltaAnual.custo, 0)
+  assert.ok(linha.deltaAnual.caixa > 0)
+  perto(linha.delta.caixa, 9792.81)
+
+  const acao = resultado.recomendacoes.find((rec) => rec.acao === 'PROVISIONAR_CAIXA')
+  assert.ok(acao, 'esperava PROVISIONAR_CAIXA')
+  perto(acao.valor, 9792.81)
+  perto(acao.impactoAnual, 117513.72)
+  assert.match(acao.texto, /custo líquido não muda/)
+})
+
+test('2026: o preço-teto é o preço atual e a ação é manter', () => {
+  const resultado = norte({ anoAlvo: 2026 })
+  perto(resultado.breakEven.precoTeto, 66500)
+  perto(resultado.breakEven.gap, 0)
+  assert.equal(resultado.recomendacoes[0].acao, 'MANTER')
+  assert.equal(resultado.recomendacoes[0].impactoAnual, 0)
+})
+
+test('toda recomendação tem data e impactoAnual', () => {
+  const cenarios = [
+    { anoAlvo: 2027 },
+    { anoAlvo: 2033 },
+    { anoAlvo: 2033, politicaPreco: 'REPASSE' },
+    { anoAlvo: 2026, politicaPreco: 'NEGOCIADO', diariaNegociada: 3000 },
+  ]
+  for (const cenario of cenarios) {
+    const resultado = norte(cenario)
+    assert.ok(resultado.recomendacoes.length >= 1)
+    for (const rec of resultado.recomendacoes) {
+      assert.match(rec.id, /^R\d+$/)
+      assert.match(rec.data, /^\d{4}-\d{2}-\d{2}$/)
+      assert.equal(typeof rec.impactoAnual, 'number')
+      assert.equal(rec.unidade, 'MES')
+    }
+  }
+})
+
+test('ano da recomendação fora do horizonte é recusado', () => {
+  assert.throws(
+    () => norte({ anoAlvo: 2034 }),
+    (erro) => erro instanceof BaselineInvalidoError && erro.campo === 'anoAlvo',
+  )
+})
+
+test('calcularBreakEven expõe piso, teto e gap a partir do cenário', () => {
+  const baseline = normalizarBaseline({ ano: 2026, mes: 11, dias: 19, diaria: 3500 })
+  const base = calcularBaseline({ baseline, taxas: taxasDeTeste() })
+  const taxas = taxasDeTeste()
+  const cenario = calcularBaseline({
+    baseline: { ...baseline, ano: 2027 },
+    taxas,
+    bruto: base.bruto,
+  })
+  const be = calcularBreakEven({ baseline, base, cenario, ano: 2027 })
+  perto(be.precoTeto, 65909.76)
+  perto(be.precoPiso, 65909.76)
+  perto(be.gap, 0)
+  perto(be.transportador.variacao, 498.75)
+})
+
 
 test('ano da visão mensal fora do horizonte é recusado', () => {
   assert.throws(
