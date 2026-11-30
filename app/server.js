@@ -36,7 +36,7 @@ import {
   ufPorSigla,
 } from './domain.js'
 import { construirHorizonte } from './pagador.js'
-import { BaselineInvalidoError, calcularBaseline, normalizarBaseline } from './norte.js'
+import { BaselineInvalidoError, construirNorte, normalizarBaseline, normalizarCenario } from './norte.js'
 import {
   ANOS_PERFIL,
   LIMITES,
@@ -1608,8 +1608,8 @@ async function pagador(entrada) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Constrói o baseline explícito do norte. Nesta fase a resposta é só o
- * retrato do ano-base; N2 acrescenta a série de deltas e N4 a recomendação.
+ * Constrói o norte: baseline do ano-base + série de 2026 a 2033 com os três
+ * deltas. N4 acrescenta a recomendação sobre esta mesma saída.
  */
 async function norte(entrada) {
   const traduzir = (erro) => {
@@ -1622,8 +1622,10 @@ async function norte(entrada) {
   }
 
   let normalizado
+  let cenario
   try {
     normalizado = normalizarBaseline(entrada?.baseline ?? entrada)
+    cenario = normalizarCenario(entrada?.cenario ?? entrada)
   } catch (erro) {
     traduzir(erro)
   }
@@ -1633,24 +1635,37 @@ async function norte(entrada) {
     ufDestino: normalizado.ufDestino,
   })
 
-  let calculado
+  let resultado
   try {
-    calculado = calcularBaseline({ baseline: normalizado, taxas })
+    resultado = construirNorte({ baseline: normalizado, taxas, ...cenario })
   } catch (erro) {
     traduzir(erro)
   }
 
-  const { avisos, ...baseline } = calculado
+  const { serie } = resultado
+  const { avisos: avisosDoBaseline, ...baseline } = resultado.baseline
+  const avisos = resultado.avisos.length > 0 ? resultado.avisos : avisosDoBaseline
   return {
     baseline,
+    serie,
+    cenario: {
+      politicaPreco: resultado.politicaPreco,
+      diariaNegociada: resultado.diariaNegociada,
+      proporcaoTributada: resultado.proporcaoTributada,
+      creditoDisponivel: resultado.creditoDisponivel,
+      incluirRetencoes: resultado.incluirRetencoes,
+      splitPayment: resultado.splitPayment,
+    },
     avisos,
     premissas: [
       'Baseline calculado = diária × dias; baseline informado = valores da fatura/CT-e.',
-      'Carga e tributos do ano-base vêm da projeção oficial do frete (motor do regime regular).',
+      'Carga e tributos de cada ano vêm da projeção oficial do frete (motor do regime regular).',
       'Em 2026 o CBS/IBS de 1% é fase de teste, compensado pelo transportador: entra na carga destacada, não na carga efetiva nem no crédito.',
       'Retenções: IRRF de 1,2% (PJ) ou tabela progressiva sobre 10% do frete (TAC); INSS de 11% e SEST/SENAT de 2,5% sobre 20% (TAC). A tabela do IRRF é a de referência de 2025 (premissa).',
-      'O split payment ainda não incide no baseline (N6): hoje o campo é zero.',
-      'A identidade completa é caixa líquido do transportador + caixa do Fisco + terceiros = desembolso; terceiros = taxas fora da base − desconto.',
+      'ΔCusto = ΔCaixa − ΔCrédito. A identidade vale porque o cenário herda vale-pedágio, taxas fora da base e desconto.',
+      'Preço travado mantém o bruto; repasse preserva a receita do transportador pela carga efetiva; negociado usa a diária informada × os dias normalizados.',
+      'O split payment ainda não incide (N6): nesta fase o cenário aceita AUTO ou INATIVO e o valor segregado é zero.',
+      'A identidade de caixa é caixa líquido do transportador + caixa do Fisco + terceiros = desembolso; terceiros = taxas fora da base − desconto.',
     ],
     fonte: {
       projecao: true,

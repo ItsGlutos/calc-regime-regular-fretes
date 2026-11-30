@@ -746,6 +746,40 @@ Baseline 2026, 3.500,00/dia, 19 dias, SP → BA, regime regular, TDE, Lucro Real
 No modo `INFORMADO`, a fatura de 5.955,00 (ICMS 416,85 + PIS 98,26 + COFINS 452,58; crédito 967,69; IRRF
 71,46) reproduz o custo líquido de **4.987,31**, o líquido de **5.883,54** e o desembolso de **5.955,00**.
 
-As contas estão travadas em `app/norte.test.js` e `app/retencoes.test.js` (40 testes Node no total).
+As contas estão travadas em `app/norte.test.js` e `app/retencoes.test.js` (53 testes Node no total).
+
+### A série de deltas (N2)
+
+A mesma rota devolve `serie[]` de 2026 a 2033. O cenário é o **mesmo serviço**; só o preço muda:
+
+| Política | `S.bruto` |
+|---|---|
+| `TRAVADO` (padrão) | `B.bruto` |
+| `REPASSE` | `B.bruto × (1 − carga_hoje) ÷ (1 − carga_ano)` — carga do transportador, efetiva |
+| `NEGOCIADO` | `diariaNegociada × dias` |
+
+Parâmetros do cenário: `politicaPreco`, `diariaNegociada`, `proporcaoTributada` (0–100, padrão 100),
+`creditoDisponivel` (padrão `true`), `incluirRetencoes` (padrão `true`) e `splitPayment` (`AUTO` ou
+`INATIVO`; `ATIVO` fica para o N6).
+
+Cada linha traz `delta.custo`, `delta.caixa`, `delta.credito`, os percentuais sobre o baseline,
+`delta.transportador` e `delta.fisco`. A identidade é testada linha a linha:
+
+```
+ΔCusto = ΔCaixa − ΔCrédito
+```
+
+Aceite (3.500/dia, 19 dias, SP → BA, regular, TDE, Lucro Real, B2B):
+
+| Ano | Política | Bruto | ΔCusto | ΔCaixa | ΔCrédito |
+|---|---|---:|---:|---:|---:|
+| 2027 | travado | 66.500,00 | +498,75 | 0,00 | −498,75 |
+| 2033 | travado | 66.500,00 | −7.148,75 | 0,00 | +7.148,75 |
+| 2027 | repasse | 65.909,76 | 0,00 | −590,24 | −590,24 |
+| 2033 | repasse | 76.292,81 | 0,00 | +9.792,81 | +9.792,81 |
+
+A série é sempre de 2026 a 2033, com `ehBaseline: true` na linha do ano-base. O `baseline` continua
+voltando junto na resposta. O split payment e o piso do Simples ficam para o N4/N6.
+
 
 

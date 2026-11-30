@@ -2,7 +2,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { BaselineInvalidoError, calcularBaseline, normalizarBaseline } from './norte.js'
+import {
+  BaselineInvalidoError,
+  calcularBaseline,
+  construirNorte,
+  montarDelta,
+  normalizarBaseline,
+  normalizarCenario,
+} from './norte.js'
 
 const perto = (atual, esperado, tolerancia = 0.02) =>
   assert.ok(
@@ -15,6 +22,11 @@ function taxasDeTeste() {
   const linhas = [
     { ano: 2026, icms: 7, pis: 1.65, cofins: 7.6, cbs: 0.9, ibs: 0.1, carga: 16.25 },
     { ano: 2027, icms: 7, pis: 0, cofins: 0, cbs: 8.4, ibs: 0.1, carga: 15.5 },
+    { ano: 2028, icms: 7, pis: 0, cofins: 0, cbs: 8.4, ibs: 0.1, carga: 15.5 },
+    { ano: 2029, icms: 7, pis: 0, cofins: 0, cbs: 8.4, ibs: 0.1, carga: 15.5 },
+    { ano: 2030, icms: 7, pis: 0, cofins: 0, cbs: 8.4, ibs: 0.1, carga: 15.5 },
+    { ano: 2031, icms: 7, pis: 0, cofins: 0, cbs: 8.4, ibs: 0.1, carga: 15.5 },
+    { ano: 2032, icms: 7, pis: 0, cofins: 0, cbs: 8.4, ibs: 0.1, carga: 15.5 },
     { ano: 2033, icms: 0, pis: 0, cofins: 0, cbs: 8.5, ibs: 18.5, carga: 27 },
   ]
   return { porAno: new Map(linhas.map((linha) => [linha.ano, linha])) }
@@ -192,6 +204,165 @@ test('entradas inválidas são recusadas com campo e mensagem', () => {
         const normalizado = normalizarBaseline({ mes: 11, ...entrada })
         calcularBaseline({ baseline: normalizado, taxas: taxasDeTeste() })
       },
+      (erro) => erro instanceof BaselineInvalidoError && erro.campo === campo,
+      `esperava erro em ${campo}`,
+    )
+  }
+})
+
+/* ------------------------------------------------------------------ */
+/* N2 — motor de deltas                                                */
+/* ------------------------------------------------------------------ */
+
+function norte(extraCenario = {}, extraBaseline = {}) {
+  const baseline = normalizarBaseline({
+    ano: 2026,
+    mes: 11,
+    dias: 19,
+    diaria: 3500,
+    ufOrigem: 'SP',
+    ufDestino: 'BA',
+    perfil: 'REGIME_REGULAR',
+    tipoTransportador: 'TDE',
+    regimePagadora: 'NAO_CUMULATIVO',
+    tipoOperacao: 'B2B',
+    ...extraBaseline,
+  })
+  return construirNorte({
+    baseline,
+    taxas: taxasDeTeste(),
+    ...normalizarCenario(extraCenario),
+  })
+}
+
+const linhaDe = (resultado, ano) => resultado.serie.find((linha) => linha.ano === ano)
+
+test('a série do norte cobre 2026 a 2033 e marca o ano-base', () => {
+  const resultado = norte()
+  assert.equal(resultado.serie.length, 8)
+  assert.equal(resultado.serie[0].ano, 2026)
+  assert.equal(resultado.serie.at(-1).ano, 2033)
+  assert.equal(linhaDe(resultado, 2026).ehBaseline, true)
+  assert.equal(linhaDe(resultado, 2027).ehBaseline, false)
+})
+
+test('2026 travado é neutro nos três deltas', () => {
+  const linha = linhaDe(norte(), 2026)
+  perto(linha.delta.custo, 0)
+  perto(linha.delta.caixa, 0)
+  perto(linha.delta.credito, 0)
+  assert.equal(linha.delta.identidade.fecha, true)
+})
+
+test('2027 travado: +498,75 de custo, caixa zero e −498,75 de crédito', () => {
+  const linha = linhaDe(norte(), 2027)
+  perto(linha.bruto, 66500)
+  perto(linha.creditoAproveitavel, 10307.5)
+  perto(linha.custoLiq, 56192.5)
+  perto(linha.delta.custo, 498.75)
+  perto(linha.delta.caixa, 0)
+  perto(linha.delta.credito, -498.75)
+  assert.equal(linha.delta.identidade.fecha, true)
+})
+
+test('2033 travado: −7.148,75 de custo e +7.148,75 de crédito', () => {
+  const linha = linhaDe(norte(), 2033)
+  perto(linha.creditoAproveitavel, 17955)
+  perto(linha.custoLiq, 48545)
+  perto(linha.delta.custo, -7148.75)
+  perto(linha.delta.caixa, 0)
+  perto(linha.delta.credito, 7148.75)
+})
+
+test('2027 com repasse: custo neutro e caixa de −590,24', () => {
+  const linha = linhaDe(norte({ politicaPreco: 'REPASSE' }), 2027)
+  perto(linha.bruto, 65909.76)
+  perto(linha.creditoAproveitavel, 10216.01)
+  perto(linha.custoLiq, 55693.75)
+  perto(linha.delta.custo, 0)
+  perto(linha.delta.caixa, -590.24)
+  perto(linha.delta.credito, -590.24)
+})
+
+test('2033 com repasse: custo neutro e caixa de +9.792,81', () => {
+  const linha = linhaDe(norte({ politicaPreco: 'REPASSE' }), 2033)
+  perto(linha.bruto, 76292.81)
+  perto(linha.creditoAproveitavel, 20599.06)
+  perto(linha.custoLiq, 55693.75)
+  perto(linha.delta.custo, 0)
+  perto(linha.delta.caixa, 9792.81)
+  perto(linha.delta.credito, 9792.81)
+})
+
+test('a identidade ΔCusto = ΔCaixa − ΔCrédito fecha em todas as linhas', () => {
+  for (const politicaPreco of ['TRAVADO', 'REPASSE']) {
+    const resultado = norte({ politicaPreco })
+    for (const linha of resultado.serie) {
+      perto(linha.delta.custo, linha.delta.caixa - linha.delta.credito)
+      assert.equal(linha.delta.identidade.fecha, true, `não fechou em ${politicaPreco}/${linha.ano}`)
+    }
+  }
+})
+
+test('preço negociado de 3.000/dia reduz caixa e custo em 2027', () => {
+  const linha = linhaDe(norte({ politicaPreco: 'NEGOCIADO', diariaNegociada: 3000 }), 2027)
+  perto(linha.bruto, 57000)
+  perto(linha.creditoAproveitavel, 8835)
+  perto(linha.custoLiq, 48165)
+  perto(linha.delta.caixa, -9500)
+  perto(linha.delta.credito, -1971.25)
+  perto(linha.delta.custo, -7528.75)
+})
+
+test('proporção tributada de 50% limita o crédito sem mexer no potencial', () => {
+  const linha = linhaDe(norte({ proporcaoTributada: 50 }), 2026)
+  perto(linha.creditoPotencial, 10806.25)
+  perto(linha.creditoAproveitavel, 5403.13)
+  perto(linha.creditoNaoAproveitado, 5403.12)
+  perto(linha.custoLiq, 61096.87)
+})
+
+test('crédito indisponível vira custo cheio', () => {
+  const linha = linhaDe(norte({ creditoDisponivel: false }), 2026)
+  perto(linha.creditoAproveitavel, 0)
+  perto(linha.custoLiq, 66500)
+  perto(linha.delta.custo, 10806.25)
+  perto(linha.delta.credito, -10806.25)
+})
+
+test('sem retenções, o transportador recebe o bruto e o Fisco fica zerado', () => {
+  const linha = linhaDe(norte({ incluirRetencoes: false }), 2026)
+  perto(linha.retencoes.total, 0)
+  perto(linha.liquidoTransportador, 66500)
+  perto(linha.caixaFisco, 0)
+  perto(linha.delta.transportador, 798)
+  perto(linha.delta.fisco, -798)
+})
+
+test('montarDelta calcula os percentuais sobre o baseline', () => {
+  const base = baseline2026()
+  const cenario = calcularBaseline({
+    baseline: { ...normalizarBaseline({ ano: 2027, mes: 11, dias: 19, diaria: 3500 }), ano: 2027 },
+    taxas: taxasDeTeste(),
+    bruto: 66500,
+  })
+  const delta = montarDelta(base, cenario)
+  perto(delta.custo, 498.75)
+  perto(delta.custoPct, 0.8955)
+  perto(delta.creditoPct, -4.6154)
+  assert.equal(delta.caixaPct, 0)
+})
+
+test('o cenário recusa política inválida, preço negociado zero e split ativo', () => {
+  const casos = [
+    [{ politicaPreco: 'OUTRA' }, 'politicaPreco'],
+    [{ politicaPreco: 'NEGOCIADO' }, 'diariaNegociada'],
+    [{ splitPayment: 'ATIVO' }, 'splitPayment'],
+    [{ proporcaoTributada: 150 }, 'proporcaoTributada'],
+  ]
+  for (const [entrada, campo] of casos) {
+    assert.throws(
+      () => normalizarCenario(entrada),
       (erro) => erro instanceof BaselineInvalidoError && erro.campo === campo,
       `esperava erro em ${campo}`,
     )

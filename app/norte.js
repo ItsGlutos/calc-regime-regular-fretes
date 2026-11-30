@@ -37,13 +37,17 @@ import {
   ufPorSigla,
 } from './domain.js'
 import { diasNoMes } from './perfis.js'
+import { fatorRepasse } from './pagador.js'
 import { calcularRetencoes } from './retencoes.js'
 
 export const MODOS_BASELINE = ['CALCULADO', 'INFORMADO']
 export const TIPOS_TRANSPORTADOR = ['TDE', 'TAC', 'SIMPLES', 'MEI']
+export const POLITICAS_PRECO = ['TRAVADO', 'REPASSE', 'NEGOCIADO']
+export const MODOS_SPLIT = ['AUTO', 'ATIVO', 'INATIVO']
 
 const ANO_MIN = 2025
 const ANO_MAX = 2033
+const ANOS_NORTE = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033]
 
 /** Tipo de transportador derivado do perfil, quando o usuário não escolhe. */
 const TIPO_PADRAO = {
@@ -94,6 +98,8 @@ function numeroDeTexto(valor) {
 const ROTULOS_NUMERO = {
   diaria: 'a diária',
   valorFrete: 'o valor do frete',
+  diariaNegociada: 'a diária negociada',
+  proporcaoTributada: 'a proporção tributada',
   aliquotaCbs: 'a alíquota da CBS',
   aliquotaIbs: 'a alíquota do IBS',
   dasTotal: 'o DAS total',
@@ -130,6 +136,15 @@ function inteiro(valor, campo, { padrao, min, max, mensagem }) {
     throw new BaselineInvalidoError(campo, mensagem)
   }
   return n
+}
+
+function booleano(valor, campo, padrao) {
+  if (valor === undefined || valor === null || texto(valor) === '') return padrao
+  if (typeof valor === 'boolean') return valor
+  const normalizado = texto(valor).toLowerCase()
+  if (['true', '1', 'sim', 'yes'].includes(normalizado)) return true
+  if (['false', '0', 'nao', 'não', 'no'].includes(normalizado)) return false
+  throw new BaselineInvalidoError(campo, `Informe ${campo} como verdadeiro ou falso.`)
 }
 
 function normalizarRetencoes(valor) {
@@ -329,12 +344,30 @@ export function normalizarBaseline(entrada) {
 /**
  * Calcula o baseline a partir dos campos normalizados.
  *
+ * As opções permitem reutilizar a mesma conta no cenário do norte: `bruto`
+ * substitui o preço, `proporcaoTributada` limita o crédito e `incluirRetencoes`
+ * liga/desliga a retenção na fonte. Quando `bruto` é informado, os tributos são
+ * recalculados pela tabela do ano — a fatura só vale para o próprio ano-base.
+ *
  * @param {object} opcoes
  * @param {object} opcoes.baseline baseline devolvido por `normalizarBaseline`
  * @param {object} opcoes.taxas `{ porAno: Map }` de `taxasDoFretePorAno`
+ * @param {number} [opcoes.bruto] preço do cenário; ausente usa diária × dias
+ * @param {number} [opcoes.proporcaoTributada] 0–100; padrão 100
+ * @param {boolean} [opcoes.creditoDisponivel] padrão true
+ * @param {boolean} [opcoes.incluirRetencoes] padrão true
+ * @param {object} [opcoes.split] `{ ativo, valorSegregado }`
  * @returns {object} baseline com composição, crédito, caixa e identidade
  */
-export function calcularBaseline({ baseline, taxas }) {
+export function calcularBaseline({
+  baseline,
+  taxas,
+  bruto: brutoInformado = null,
+  proporcaoTributada = 100,
+  creditoDisponivel = true,
+  incluirRetencoes = true,
+  split: splitInformado = null,
+}) {
   if (!baseline || typeof baseline !== 'object') {
     throw new BaselineInvalidoError('baseline', 'Envie o baseline normalizado.')
   }
@@ -359,17 +392,34 @@ export function calcularBaseline({ baseline, taxas }) {
     ibs: Number(linha.ibs) || 0,
   }
 
-  const informado = baseline.modo === 'INFORMADO'
-  const bruto = arredondar(informado ? baseline.valorFrete : baseline.diaria * dias)
-  const diaria = informado ? arredondar(bruto / dias) : arredondar(baseline.diaria)
+  // `usaFatura` só vale para o ano-base informado. Nos anos do cenário o preço
+  // muda e os tributos precisam ser recalculados pela tabela do ano, não
+  // reaproveitados da fatura.
+  const usaFatura = baseline.modo === 'INFORMADO' && brutoInformado === null
+  const bruto = arredondar(
+    brutoInformado ?? (baseline.modo === 'INFORMADO' ? baseline.valorFrete : baseline.diaria * dias),
+  )
+  const diaria =
+    brutoInformado === null && baseline.modo !== 'INFORMADO'
+      ? arredondar(baseline.diaria)
+      : arredondar(bruto / dias)
 
-  const icms = baseline.icms ?? arredondar((bruto * percentuais.icms) / 100)
-  const pis = baseline.pis ?? arredondar((bruto * percentuais.pis) / 100)
-  const cofins = baseline.cofins ?? arredondar((bruto * percentuais.cofins) / 100)
+  const icms =
+    usaFatura && baseline.icms !== null && baseline.icms !== undefined
+      ? baseline.icms
+      : arredondar((bruto * percentuais.icms) / 100)
+  const pis =
+    usaFatura && baseline.pis !== null && baseline.pis !== undefined
+      ? baseline.pis
+      : arredondar((bruto * percentuais.pis) / 100)
+  const cofins =
+    usaFatura && baseline.cofins !== null && baseline.cofins !== undefined
+      ? baseline.cofins
+      : arredondar((bruto * percentuais.cofins) / 100)
   const cbs = arredondar((bruto * percentuais.cbs) / 100)
   const ibs = arredondar((bruto * percentuais.ibs) / 100)
 
-  if (informado && arredondar(icms + pis + cofins) > bruto + 0.005) {
+  if (usaFatura && arredondar(icms + pis + cofins) > bruto + 0.005) {
     throw new BaselineInvalidoError(
       'icms',
       'A soma dos tributos informados (ICMS + PIS + COFINS) é maior que o valor do frete. Confira a fatura.',
@@ -416,19 +466,22 @@ export function calcularBaseline({ baseline, taxas }) {
     taxaSimples,
   })
 
+  const proporcao = Math.max(0, Math.min(100, Number(proporcaoTributada) || 0))
   let creditoAproveitavel
-  if (baseline.tipoOperacao === 'B2C') {
+  if (baseline.tipoOperacao === 'B2C' || !creditoDisponivel) {
     creditoAproveitavel = 0
-  } else if (baseline.creditoTomado !== null && baseline.creditoTomado !== undefined) {
-    creditoAproveitavel = arredondar(baseline.creditoTomado)
-    if (creditoAproveitavel > creditoPotencial + 0.02) {
+  } else {
+    const creditoBase =
+      usaFatura && baseline.creditoTomado !== null && baseline.creditoTomado !== undefined
+        ? arredondar(baseline.creditoTomado)
+        : arredondar((bruto * calculado.percentual) / 100)
+    if (usaFatura && creditoBase > creditoPotencial + 0.02) {
       avisos.push(
-        `O crédito informado (R$ ${formatar(creditoAproveitavel)}) é maior que a carga efetiva do ano ` +
+        `O crédito informado (R$ ${formatar(creditoBase)}) é maior que a carga efetiva do ano ` +
           `(R$ ${formatar(creditoPotencial)}). Confira a fatura.`,
       )
     }
-  } else {
-    creditoAproveitavel = arredondar((bruto * calculado.percentual) / 100)
+    creditoAproveitavel = arredondar((creditoBase * proporcao) / 100)
   }
   creditoAproveitavel = Math.max(0, Math.min(creditoAproveitavel, bruto))
   const creditoNaoAproveitado = arredondar(Math.max(0, creditoPotencial - creditoAproveitavel))
@@ -440,16 +493,32 @@ export function calcularBaseline({ baseline, taxas }) {
   const desconto = arredondar(baseline.desconto ?? 0)
   const desembolso = arredondar(bruto + valePedagio + taxasForaBase - desconto)
 
-  const retencoes = baseline.retencoes
-    ? { ...baseline.retencoes, fonte: 'INFORMADO', itens: [] }
-    : {
-        ...calcularRetencoes({ base: bruto, tipoTransportador: baseline.tipoTransportador }),
-        fonte: 'CALCULADO',
-      }
+  let retencoes
+  if (!incluirRetencoes) {
+    retencoes = { irrf: 0, inss: 0, sestSenat: 0, total: 0, fonte: 'SEM_RETENCAO', itens: [] }
+  } else if (usaFatura && baseline.retencoes) {
+    retencoes = { ...baseline.retencoes, fonte: 'INFORMADO', itens: [] }
+  } else {
+    retencoes = {
+      ...calcularRetencoes({ base: bruto, tipoTransportador: baseline.tipoTransportador }),
+      fonte: 'CALCULADO',
+    }
+  }
 
-  // O split payment é N6; no baseline de hoje ele não existe. O campo entra
-  // agora para que `liquidoTransportador` já tenha a fórmula final.
-  const split = { ativo: false, valorSegregado: 0 }
+  // O split payment é N6; no baseline de hoje ele não existe. O parâmetro já
+  // entra na fórmula para o cenário consumir o mesmo caixa.
+  const split = splitInformado
+    ? {
+        ativo: Boolean(splitInformado.ativo),
+        valorSegregado: arredondar(splitInformado.valorSegregado ?? 0),
+      }
+    : { ativo: false, valorSegregado: 0 }
+  if (split.valorSegregado > bruto + 0.005) {
+    throw new BaselineInvalidoError(
+      'split',
+      'O valor segregado do split payment supera o frete; confira as alíquotas e a base.',
+    )
+  }
 
   const incideDas = baseline.perfil === 'SIMPLES_DAS' || baseline.perfil === 'AUTONOMO_MEI'
   const das =
@@ -548,6 +617,284 @@ export function calcularBaseline({ baseline, taxas }) {
       regimePagadora: baseline.regimePagadora,
       tipoOperacao: baseline.tipoOperacao,
     },
+    avisos,
+  }
+}
+
+/**
+ * Valida a política de preço e os parâmetros do cenário.
+ *
+ * O split payment ainda não incide (N6): aceitar `ATIVO` agora daria a impressão
+ * de que o caixa já está sendo segregado. `AUTO` e `INATIVO` seguem sem split.
+ */
+export function normalizarCenario(entrada) {
+  const dados = entrada && typeof entrada === 'object' && !Array.isArray(entrada) ? entrada : {}
+
+  const politicaPreco = texto(dados.politicaPreco ?? 'TRAVADO').toUpperCase()
+  if (!POLITICAS_PRECO.includes(politicaPreco)) {
+    throw new BaselineInvalidoError(
+      'politicaPreco',
+      `Política de preço inválida. Use ${POLITICAS_PRECO.join(', ')}.`,
+    )
+  }
+
+  let diariaNegociada = null
+  if (politicaPreco === 'NEGOCIADO') {
+    diariaNegociada = numeroOpcional(dados.diariaNegociada, 'diariaNegociada', {
+      min: 0.01,
+      max: 100_000,
+      mensagem: 'O preço negociado não pode ser zero. Informe a diária negociada.',
+    })
+    if (diariaNegociada === null) {
+      throw new BaselineInvalidoError(
+        'diariaNegociada',
+        'O preço negociado não pode ser zero. Informe a diária negociada.',
+      )
+    }
+  } else if (dados.diariaNegociada !== undefined && dados.diariaNegociada !== null) {
+    diariaNegociada = numeroOpcional(dados.diariaNegociada, 'diariaNegociada', {
+      min: 0.01,
+      max: 100_000,
+    })
+  }
+
+  const proporcaoTributada =
+    numeroOpcional(dados.proporcaoTributada, 'proporcaoTributada', {
+      min: 0,
+      max: 100,
+      mensagem: 'Informe a proporção tributada entre 0% e 100%.',
+    }) ?? 100
+
+  const creditoDisponivel = booleano(dados.creditoDisponivel, 'creditoDisponivel', true)
+  const incluirRetencoes = booleano(dados.incluirRetencoes, 'incluirRetencoes', true)
+
+  const splitPayment = texto(dados.splitPayment ?? 'AUTO').toUpperCase()
+  if (!MODOS_SPLIT.includes(splitPayment)) {
+    throw new BaselineInvalidoError(
+      'splitPayment',
+      `Modo de split inválido. Use ${MODOS_SPLIT.join(', ')}.`,
+    )
+  }
+  if (splitPayment === 'ATIVO') {
+    throw new BaselineInvalidoError(
+      'splitPayment',
+      'O split payment entra no N6; nesta fase use AUTO ou INATIVO.',
+    )
+  }
+
+  return {
+    politicaPreco,
+    diariaNegociada,
+    proporcaoTributada,
+    creditoDisponivel,
+    incluirRetencoes,
+    splitPayment,
+  }
+}
+
+/**
+ * Os três deltas do norte. A identidade `ΔCusto = ΔCaixa − ΔCrédito` vale
+ * porque o cenário herda vale-pedágio, taxas fora da base e desconto.
+ */
+export function montarDelta(base, cenario) {
+  const custo = arredondar(cenario.custoLiq - base.custoLiq)
+  const caixa = arredondar(cenario.desembolso - base.desembolso)
+  const credito = arredondar(cenario.creditoAproveitavel - base.creditoAproveitavel)
+  const diferenca = arredondar(custo - (caixa - credito))
+
+  return {
+    custo,
+    caixa,
+    credito,
+    custoPct: base.custoLiq ? quatro((custo / base.custoLiq) * 100) : null,
+    creditoPct: base.creditoAproveitavel ? quatro((credito / base.creditoAproveitavel) * 100) : null,
+    caixaPct: base.desembolso ? quatro((caixa / base.desembolso) * 100) : null,
+    transportador: arredondar(cenario.caixaLiquidoTransportador - base.caixaLiquidoTransportador),
+    fisco: arredondar(cenario.caixaFisco - base.caixaFisco),
+    identidade: { diferenca, fecha: Math.abs(diferenca) <= 0.02 },
+  }
+}
+
+/** Carga do transportador: a efetiva do documento ou o DAS, no Simples/MEI. */
+function cargaTransportador(baseline, calculado) {
+  const temDas = baseline.dasTotal !== null && baseline.dasTotal !== undefined
+  if (temDas && (baseline.perfil === 'SIMPLES_DAS' || baseline.perfil === 'AUTONOMO_MEI')) {
+    return Number(baseline.dasTotal)
+  }
+  return calculado.cargaEfetivaPct
+}
+
+function linhaDaSerie({ ano, baseline, cenario, delta, politicaPreco }) {
+  return {
+    ano,
+    mes: baseline.mes,
+    dias: baseline.dias,
+    diasCalendario: cenario.diasCalendario,
+    bruto: cenario.bruto,
+    cargaDestacada: cenario.cargaDestacada,
+    cargaEfetiva: cenario.cargaEfetiva,
+    cargaDestacadaPct: cenario.cargaDestacadaPct,
+    cargaEfetivaPct: cenario.cargaEfetivaPct,
+    creditoPotencial: cenario.creditoPotencial,
+    creditoAproveitavel: cenario.creditoAproveitavel,
+    creditoNaoAproveitado: cenario.creditoNaoAproveitado,
+    creditoPct: cenario.creditoPct,
+    custoLiq: cenario.custoLiq,
+    desembolso: cenario.desembolso,
+    terceiros: cenario.terceiros,
+    retencoes: cenario.retencoes,
+    das: cenario.das,
+    liquidoTransportador: cenario.liquidoTransportador,
+    caixaTransportador: cenario.caixaTransportador,
+    caixaLiquidoTransportador: cenario.caixaLiquidoTransportador,
+    caixaFisco: cenario.caixaFisco,
+    caixaFiscoPagadora: cenario.caixaFiscoPagadora,
+    split: cenario.split,
+    politicaPreco,
+    ehBaseline: ano === Number(baseline.ano),
+    delta,
+  }
+}
+
+/**
+ * Constrói o norte: o baseline do ano-base e a série de 2026 a 2033 com os três
+ * deltas. O cenário herda a operação do baseline e só varia o preço.
+ *
+ * @param {object} opcoes
+ * @param {object} opcoes.baseline baseline normalizado
+ * @param {object} opcoes.taxas `{ porAno: Map }`
+ * @param {'TRAVADO'|'REPASSE'|'NEGOCIADO'} [opcoes.politicaPreco]
+ * @param {number|null} [opcoes.diariaNegociada] obrigatória no NEGOCIADO
+ * @param {number} [opcoes.proporcaoTributada] 0–100
+ * @param {boolean} [opcoes.creditoDisponivel]
+ * @param {boolean} [opcoes.incluirRetencoes]
+ * @param {'AUTO'|'ATIVO'|'INATIVO'} [opcoes.splitPayment]
+ */
+export function construirNorte({
+  baseline,
+  taxas,
+  politicaPreco = 'TRAVADO',
+  diariaNegociada = null,
+  proporcaoTributada = 100,
+  creditoDisponivel = true,
+  incluirRetencoes = true,
+  splitPayment = 'AUTO',
+}) {
+  if (!baseline || typeof baseline !== 'object') {
+    throw new BaselineInvalidoError('baseline', 'Envie o baseline normalizado.')
+  }
+
+  const politica = String(politicaPreco ?? 'TRAVADO').toUpperCase()
+  if (!POLITICAS_PRECO.includes(politica)) {
+    throw new BaselineInvalidoError(
+      'politicaPreco',
+      `Política de preço inválida. Use ${POLITICAS_PRECO.join(', ')}.`,
+    )
+  }
+  const split = String(splitPayment ?? 'AUTO').toUpperCase()
+  if (!MODOS_SPLIT.includes(split)) {
+    throw new BaselineInvalidoError(
+      'splitPayment',
+      `Modo de split inválido. Use ${MODOS_SPLIT.join(', ')}.`,
+    )
+  }
+  if (split === 'ATIVO') {
+    throw new BaselineInvalidoError(
+      'splitPayment',
+      'O split payment entra no N6; nesta fase use AUTO ou INATIVO.',
+    )
+  }
+
+  const diariaCenario = Number(diariaNegociada)
+  if (politica === 'NEGOCIADO' && (!Number.isFinite(diariaCenario) || diariaCenario <= 0)) {
+    throw new BaselineInvalidoError(
+      'diariaNegociada',
+      'O preço negociado não pode ser zero. Informe a diária negociada.',
+    )
+  }
+
+  const proporcao = Math.max(0, Math.min(100, Number(proporcaoTributada) || 0))
+  const opcoes = { proporcaoTributada: proporcao, creditoDisponivel, incluirRetencoes }
+  // O baseline é o retrato de hoje: crédito disponível, retenção na fonte e
+  // proporção cheia. As premissas do cenário valem só para os anos projetados.
+  const base = calcularBaseline({ baseline, taxas })
+  const cargaBase = cargaTransportador(baseline, base)
+
+  const avisos = [...base.avisos]
+  if (!incluirRetencoes) {
+    avisos.push('Cenário sem retenções na fonte: o caixa do transportador não reproduz o CT-e.')
+  }
+  if (proporcao < 100) {
+    avisos.push(`Proporção tributada de ${formatar(proporcao)}% aplicada ao crédito.`)
+  }
+  if (
+    politica === 'REPASSE' &&
+    (baseline.perfil === 'SIMPLES_DAS' || baseline.perfil === 'AUTONOMO_MEI') &&
+    (baseline.dasTotal === null || baseline.dasTotal === undefined)
+  ) {
+    avisos.push(
+      'Simples/MEI sem DAS informado: o repasse usa a carga do documento, não o DAS do transportador. ' +
+        'Informe dasTotal para o piso correto.',
+    )
+  }
+
+  const serie = ANOS_NORTE.map((ano) => {
+    const referencia =
+      ano === Number(baseline.ano)
+        ? base
+        : calcularBaseline({
+            baseline: { ...baseline, ano, avisos: [] },
+            taxas,
+            bruto: base.bruto,
+            ...opcoes,
+          })
+    const cargaAno = cargaTransportador(baseline, referencia)
+
+    let bruto
+    if (politica === 'TRAVADO') {
+      bruto = base.bruto
+    } else if (politica === 'REPASSE') {
+      const fator = fatorRepasse(cargaBase, cargaAno)
+      if (fator === null) {
+        throw new BaselineInvalidoError(
+          'politicaPreco',
+          `Não é possível repassar a carga de ${ano}: a carga do transportador chega a 100%.`,
+        )
+      }
+      bruto = arredondar(base.bruto * fator)
+    } else {
+      bruto = arredondar(diariaCenario * baseline.dias)
+    }
+
+    const cenario =
+      Math.abs(bruto - referencia.bruto) <= 0.005 &&
+      (ano !== Number(baseline.ano) || (proporcao === 100 && creditoDisponivel && incluirRetencoes))
+        ? referencia
+        : calcularBaseline({
+            baseline: { ...baseline, ano, avisos: [] },
+            taxas,
+            bruto,
+            ...opcoes,
+          })
+
+    return linhaDaSerie({
+      ano,
+      baseline,
+      cenario,
+      delta: montarDelta(base, cenario),
+      politicaPreco: politica,
+    })
+  })
+
+  return {
+    baseline: base,
+    serie,
+    politicaPreco: politica,
+    diariaNegociada: politica === 'NEGOCIADO' ? diariaCenario : null,
+    proporcaoTributada: proporcao,
+    creditoDisponivel: Boolean(creditoDisponivel),
+    incluirRetencoes: Boolean(incluirRetencoes),
+    splitPayment: split,
     avisos,
   }
 }
