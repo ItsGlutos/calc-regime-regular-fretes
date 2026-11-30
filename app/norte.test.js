@@ -828,3 +828,70 @@ test('ano da visão mensal fora do horizonte é recusado', () => {
     (erro) => erro instanceof BaselineInvalidoError && erro.campo === 'anoMensal',
   )
 })
+
+/* ------------------------------------------------------------------ */
+/* N9 — proveniência e rótulos de certeza                              */
+/* ------------------------------------------------------------------ */
+
+test('N9: toda linha da série traz certeza e fonte completa', () => {
+  const resultado = norte()
+  for (const linha of resultado.serie) {
+    assert.ok(['LEI', 'REFERENCIA', 'PREMISSA'].includes(linha.certeza), `certeza de ${linha.ano}`)
+    assert.ok(linha.fonte && typeof linha.fonte === 'object', `fonte de ${linha.ano}`)
+    assert.equal(typeof linha.fonte.titulo, 'string')
+    assert.match(linha.fonte.url, /^https?:\/\//)
+    assert.match(linha.fonte.acesso, /^\d{4}-\d{2}-\d{2}$/)
+    assert.ok(linha.nota.length > 0, `nota de ${linha.ano}`)
+    assert.equal(linha.premissa.certeza, 'PREMISSA')
+  }
+})
+
+test('N9: 2026 é LEI e 2027-2033 são REFERENCIA', () => {
+  const resultado = norte()
+  assert.equal(linhaDe(resultado, 2026).certeza, 'LEI')
+  assert.equal(linhaDe(resultado, 2026).naturezaNumero, 'OFICIAL')
+  for (const ano of [2027, 2028, 2029, 2030, 2031, 2032, 2033]) {
+    const linha = linhaDe(resultado, ano)
+    assert.equal(linha.certeza, 'REFERENCIA', `ano ${ano}`)
+    assert.equal(linha.naturezaNumero, 'ESTIMATIVA', `ano ${ano}`)
+    assert.match(linha.nota, /referência/i)
+  }
+})
+
+test('N9: diária, dias e rota são premissa, não lei', () => {
+  const resultado = norte()
+  const premissa = resultado.serie[0].premissa
+  assert.equal(premissa.certeza, 'PREMISSA')
+  assert.equal(premissa.fonte.id, 'CONTRATO')
+  assert.match(premissa.nota, /diária, dias, rota/i)
+})
+
+test('N9: retenções, split e break-even têm selo próprio', () => {
+  const resultado = norte()
+  const linha = linhaDe(resultado, 2027)
+  assert.equal(linha.retencoes.proveniencia.certeza, 'LEI')
+  assert.match(linha.retencoes.proveniencia.fonte.url, /^https?:\/\//)
+  assert.equal(linha.split.proveniencia.certeza, 'PREMISSA')
+  assert.match(linha.split.proveniencia.nota, /2028/)
+  assert.equal(linha.breakEven.proveniencia.certeza, 'PREMISSA')
+  assert.equal(linha.breakEven.proveniencia.naturezaNumero, 'DERIVADO')
+  assert.match(linha.breakEven.proveniencia.nota, /não é cotação de mercado/i)
+})
+
+test('N9: o baseline de 2026 é lei, com a premissa declarada', () => {
+  const resultado = norte()
+  assert.equal(resultado.baseline.certeza, 'LEI')
+  assert.equal(resultado.baseline.fonte.id, 'LC214')
+  assert.match(resultado.baseline.nota, /2026/)
+  assert.equal(resultado.baseline.premissa.certeza, 'PREMISSA')
+})
+
+test('N9: a recomendação é derivada e avisa que não é ganho garantido', () => {
+  const resultado = norte()
+  for (const recomendacao of resultado.recomendacoes) {
+    assert.equal(recomendacao.certeza, 'PREMISSA')
+    assert.equal(recomendacao.naturezaNumero, 'DERIVADO')
+    assert.ok(recomendacao.fonte.url)
+    assert.match(recomendacao.nota, /não uma economia garantida/i)
+  }
+})

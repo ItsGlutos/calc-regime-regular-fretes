@@ -84,7 +84,7 @@ test('B2C não gera crédito em nenhum ano', () => {
 
 test('as alíquotas do app são as da tabela de transição', () => {
   assert.deepEqual(TABELA_TRANSICAO[2026], {
-    cbs: 0.9, ibsUf: 0.1, ibsMun: 0, fase: 'TESTE', rotulo: 'Fase de teste',
+    cbs: 0.9, ibsUf: 0.1, ibsMun: 0, fase: 'TESTE', rotulo: 'Fase de teste', natureza: 'LEI',
   })
   assert.equal(PERFIS.find((p) => p.id === 'REGIME_REGULAR').id, 'REGIME_REGULAR')
   assert.deepEqual(

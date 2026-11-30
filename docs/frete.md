@@ -952,3 +952,39 @@ Aceite (novembro/2027, 3.500/dia, 20 dias, Lucro Real): hero `+R$ 525,00`; caixa
 crédito `−R$ 525,00`; recomendação com “até” e “31/12/2026”; 8 barras e 8 linhas na série. Em 2033:
 hero `−R$ 7.525,00` e recomendação `PAGAR_ATE` com “2033-01-01”. Nenhuma tela mostra “custo real”,
 “crédito garantido” ou “split a partir de 2027”.
+
+### Proveniência e selos de certeza (N9)
+
+Cada linha de `serie[]` e cada bloco da resposta passa a declarar `certeza`, `naturezaNumero`,
+`fonte` e `nota`:
+
+| Campo | Valores | Onde |
+|---|---|---|
+| `certeza` | `LEI`, `REFERENCIA`, `PREMISSA` | linha da série, baseline, blocos |
+| `naturezaNumero` | `OFICIAL`, `DERIVADO`, `ESTIMATIVA` | linha, retenções, split, break-even |
+| `fonte` | `{id, titulo, url, acesso}` | todo bloco publicado |
+| `nota` | texto curto | explica a ressalva |
+
+Classificação:
+
+- **2026 = `LEI`** (`OFICIAL`): ICMS interestadual (Resolução do Senado 22/1989), PIS/COFINS
+  (Leis 10.637/2002 e 10.833/2003) e fase de teste da CBS/IBS (LC 214/2025, art. 348).
+- **2027–2033 = `REFERENCIA`** (`ESTIMATIVA`): alíquota de referência; o Senado fixa a definitiva e o
+  delta pode mudar.
+- **Diária, dias, rota, regime, proporção e data do split = `PREMISSA`**: vêm do contrato e da
+  política da empresa (`fonte: CONTRATO`, sem URL).
+- **Retenções = `LEI`**: IRRF de 1,2% (IN RFB 1.234/2012) para TDE/Simples/MEI e, no TAC, IRRF pela
+  tabela progressiva sobre 10% (RIR/2018), INSS de 11% sobre 20% (Lei 8.212/1991) e SEST/SENAT de
+  2,5% sobre 20% (Lei 8.706/1993).
+- **Split = `PREMISSA`**: 2027 facultativo e obrigatório para B2B em 2028 (RFB); a data é premissa.
+- **Break-even e recomendações = `PREMISSA`/`DERIVADO`**: preço-teto é hipótese de negociação, não
+  cotação de mercado nem ganho garantido.
+
+`FONTES` em `app/norte.js` referencia os IDs de `docs/especialista-custos-transportes/01-fontes.md`.
+`TABELA_TRANSICAO` em `app/domain.js` ganhou `natureza` por ano (`LEI` em 2026, `REFERENCIA` de
+2027 a 2033).
+
+Na UI, o selo aparece no hero, nos três cartões de delta, na recomendação, na coluna “Certeza” da
+série e no bloco “O que é lei, referência e premissa”, que lista custo, crédito, retenções, split e
+preço-teto com a fonte. A classe é `selo-lei`, `selo-referencia` ou `selo-premissa`; o `title` traz
+a fonte e a nota.

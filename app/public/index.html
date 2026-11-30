@@ -112,6 +112,7 @@
             <section class="hero" aria-labelledby="heroLabel">
               <div>
                 <p class="hero-label" id="heroLabel">Diferença vs. hoje · novembro de 2026</p>
+                <p class="selo-linha" id="heroSelo"></p>
                 <div class="hero-value" id="heroValue" aria-live="polite">
                   <span class="cur">R$</span><span class="int">—</span>
                 </div>
@@ -134,26 +135,31 @@
 
             <div class="delta-strip" id="deltaStrip" aria-live="polite">
               <div class="delta-card">
-                <span class="delta-label">Custo</span>
+                <span class="delta-top"><span class="delta-label">Custo</span><span class="selo-slot" id="seloCusto"></span></span>
                 <b class="delta-value" id="deltaCusto">—</b>
                 <small>por mês</small>
               </div>
               <div class="delta-card">
-                <span class="delta-label">Caixa</span>
+                <span class="delta-top"><span class="delta-label">Caixa</span><span class="selo-slot" id="seloCaixa"></span></span>
                 <b class="delta-value" id="deltaCaixa">—</b>
                 <small>por mês</small>
               </div>
               <div class="delta-card">
-                <span class="delta-label">Crédito</span>
+                <span class="delta-top"><span class="delta-label">Crédito</span><span class="selo-slot" id="seloCredito"></span></span>
                 <b class="delta-value" id="deltaCredito">—</b>
                 <small>por mês</small>
               </div>
             </div>
 
             <div class="recomendacao" id="recomendacao" aria-live="polite">
-              <span class="recomendacao-label">O que fazer</span>
+              <span class="recomendacao-label">O que fazer <span class="selo-slot" id="seloRecomendacao"></span></span>
               <p id="recomendacaoTexto">Calcule o cenário para ver a recomendação.</p>
             </div>
+
+            <section class="procedencia" id="procedencia" aria-labelledby="procedenciaTitulo" hidden>
+              <h2 class="procedencia-titulo" id="procedenciaTitulo">O que é lei, referência e premissa</h2>
+              <ul class="procedencia-lista" id="procedenciaLista"></ul>
+            </section>
 
             <p class="hero-insight" id="heroInsight"></p>
 
@@ -393,6 +399,7 @@
                       <th scope="col">ΔCaixa</th>
                       <th scope="col">ΔCrédito</th>
                       <th scope="col">Preço-teto</th>
+                      <th scope="col">Certeza</th>
                     </tr>
                   </thead>
                   <tbody></tbody>

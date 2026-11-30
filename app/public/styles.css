@@ -981,6 +981,13 @@ body {
   background: rgba(255, 255, 255, .02);
 }
 
+.delta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .delta-label {
   font-size: 11px;
   letter-spacing: .12em;
@@ -1083,8 +1090,109 @@ body {
   font-weight: 600;
 }
 
+/* --------------------------------------------------------------------------
+   Selos de certeza (N9)
+   -------------------------------------------------------------------------- */
+
+.selo {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.selo-lei {
+  border-color: rgba(87, 214, 168, .45);
+  background: rgba(87, 214, 168, .12);
+  color: #57d6a8;
+}
+
+.selo-referencia {
+  border-color: rgba(255, 176, 80, .45);
+  background: rgba(255, 176, 80, .12);
+  color: #ffb050;
+}
+
+.selo-premissa {
+  border-color: rgba(160, 176, 200, .45);
+  background: rgba(160, 176, 200, .1);
+  color: #b7c4d8;
+}
+
+.selo-slot:empty { display: none; }
+.selo-slot { margin-left: 4px; }
+
+.selo-linha {
+  margin: 6px 0 0;
+  min-height: 18px;
+}
+
+.delta-label .selo { margin-left: 4px; letter-spacing: .06em; }
+
+.procedencia {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong, #26303f);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .015);
+}
+
+.procedencia-titulo {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #e4eaf3);
+  opacity: .7;
+}
+
+.procedencia-lista {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.procedencia-lista li {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.procedencia-rotulo {
+  color: var(--ink-soft, #e4eaf3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.procedencia-nota {
+  color: var(--ink-soft, #e4eaf3);
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: .6;
+}
+
 @media (max-width: 700px) {
   .delta-strip { grid-template-columns: 1fr; }
   .serie-chart { gap: 6px; }
   .serie-val { display: none; }
+
+  .procedencia-lista li {
+    grid-template-columns: auto auto;
+  }
+
+  .procedencia-nota {
+    grid-column: 1 / -1;
+  }
 }

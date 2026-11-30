@@ -109,6 +109,29 @@ const deltaTexto = (valor) => {
   return `${sinal}${brl(Math.abs(n))}`
 }
 
+/* Selos de certeza (N9): o que é lei, referência e premissa. */
+const ROTULO_CERTEZA = { LEI: 'Lei', REFERENCIA: 'Referência', PREMISSA: 'Premissa' }
+
+const dataBr = (iso) => {
+  const [ano, mes, dia] = String(iso ?? '').split('-')
+  return dia && mes && ano ? `${dia}/${mes}/${ano}` : String(iso ?? '')
+}
+
+const textoDaFonte = (bloco) => {
+  if (!bloco) return ''
+  const titulo = bloco.fonte?.titulo ?? ''
+  const nota = bloco.nota ?? ''
+  return [titulo, nota].filter(Boolean).join(' — ')
+}
+
+const selo = (bloco) => {
+  const chave = String(bloco?.certeza ?? '').toUpperCase()
+  if (!ROTULO_CERTEZA[chave]) return ''
+  const titulo = textoDaFonte(bloco)
+  const attr = titulo ? ` title="${esc(titulo)}"` : ''
+  return `<span class="selo selo-${chave.toLowerCase()}"${attr}>${ROTULO_CERTEZA[chave]}</span>`
+}
+
 const valorPercentualGrande = (valor) =>
   `<span class="int">${numero(valor)}</span><span class="dec">%</span>`
 
@@ -694,6 +717,12 @@ function renderizarCalculadora() {
 
   $('#heroLabel').textContent = `Diferença vs. hoje · ${mes.nome.toLowerCase()} de ${ano}`
   $('#heroValue').innerHTML = delta ? valorGrandeSinal(delta.custo) : valorGrande(mes.liquido)
+  $('#heroSelo').innerHTML = selo(linhaNorte)
+  $('#seloCusto').innerHTML = selo(linhaNorte)
+  $('#seloCaixa').innerHTML = selo(linhaNorte)
+  $('#seloCredito').innerHTML = selo(linhaNorte)
+  $('#seloRecomendacao').innerHTML = selo(norte?.recomendacoes?.[0])
+  renderizarProcedencia(linhaNorte)
   $('#heroMeta').innerHTML = linhaNorte
     ? `<span>Hoje <b>${brl(norte.baseline.custoLiq)}</b></span>` +
       `<span>Cenário <b>${brl(linhaNorte.custoLiq)}</b></span>` +
@@ -718,7 +747,7 @@ function renderizarCalculadora() {
   $('#recomendacaoTexto').textContent = recomendacao
     ? /até/i.test(recomendacao.texto)
       ? recomendacao.texto
-      : `Até ${recomendacao.data}: ${recomendacao.texto}`
+      : `Até ${dataBr(recomendacao.data)}: ${recomendacao.texto}`
     : 'Mantenha o contrato e reavalie no próximo marco.'
 
   const liquidoPct = mes.bruto > 0 ? (mes.liquido / mes.bruto) * 100 : 0
@@ -792,6 +821,41 @@ function renderizarCalculadora() {
 
   atualizarStatus()
   atualizarEstadoResultado()
+}
+
+/**
+ * Lista os blocos da resposta com o selo de certeza e a fonte. Sem isso o
+ * usuário trata alíquota de referência como lei e premissa como fato (N9).
+ */
+function renderizarProcedencia(linha) {
+  const bloco = $('#procedencia')
+  const lista = $('#procedenciaLista')
+  if (!bloco || !lista) return
+  if (!linha) {
+    bloco.hidden = true
+    lista.innerHTML = ''
+    return
+  }
+
+  const itens = [
+    { rotulo: 'Custo do frete', origem: linha },
+    { rotulo: 'Crédito', origem: linha.detalheCredito?.proveniencia },
+    { rotulo: 'Retenções na fonte', origem: linha.retencoes?.proveniencia },
+    { rotulo: 'Split payment', origem: linha.split?.proveniencia },
+    { rotulo: 'Preço-teto', origem: linha.breakEven?.proveniencia },
+  ].filter((item) => item.origem?.certeza)
+
+  bloco.hidden = itens.length === 0
+  lista.innerHTML = itens
+    .map((item) => {
+      const nota = textoDaFonte(item.origem)
+      return `<li>
+        <span class="procedencia-rotulo">${esc(item.rotulo)}</span>
+        ${selo(item.origem)}
+        <span class="procedencia-nota">${esc(nota)}</span>
+      </li>`
+    })
+    .join('')
 }
 
 /* ------------------------------------------------------------------ */
@@ -898,7 +962,7 @@ function renderizarHorizonte() {
         const altura = Math.max(2, Math.round((Math.abs(valor) / maxAbs) * 110))
         const classe = valor > 0.005 ? 'is-pos' : valor < -0.005 ? 'is-neg' : 'is-zero'
         const atual = item.ano === anoAtual ? ' is-current' : ''
-        return `<div class="serie-bar ${classe}${atual}" title="${item.ano}: ${deltaTexto(valor)}">
+        return `<div class="serie-bar ${classe}${atual}" title="${item.ano}: ${deltaTexto(valor)} — ${ROTULO_CERTEZA[item.certeza] ?? 'sem selo'}">
           <span class="serie-val">${deltaTexto(valor)}</span>
           <div class="serie-col" style="height:${altura}px"></div>
           <span class="serie-ano">${item.ano}</span>
@@ -914,6 +978,7 @@ function renderizarHorizonte() {
             <td>${deltaTexto(item.delta.caixa)}</td>
             <td>${deltaTexto(item.delta.credito)}</td>
             <td>${item.breakEven?.precoTeto == null ? '—' : brl(item.breakEven.precoTeto)}</td>
+            <td>${selo(item)}</td>
           </tr>`,
       )
       .join('')

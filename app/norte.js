@@ -47,6 +47,181 @@ export const POLITICAS_PRECO = ['TRAVADO', 'REPASSE', 'NEGOCIADO']
 export const MODOS_SPLIT = ['AUTO', 'ATIVO', 'INATIVO']
 export const ABRANGENCIAS_SPLIT = ['B2B', 'TODOS']
 
+/** Rótulos de certeza (N9): o que é norma, o que é referência e o que é premissa. */
+export const CERTEZAS = ['LEI', 'REFERENCIA', 'PREMISSA']
+export const NATUREZAS_NUMERO = ['OFICIAL', 'DERIVADO', 'ESTIMATIVA']
+
+/**
+ * Fontes citadas na resposta. Os IDs remetem a
+ * `docs/especialista-custos-transportes/01-fontes.md` (rodada 07, fontes 21-29).
+ * `acesso` é a data em que a fonte foi conferida.
+ */
+export const FONTES = {
+  LC214: {
+    id: 'LC214',
+    titulo: 'LC 214/2025 — CBS/IBS, crédito e cronograma de transição',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm',
+    acesso: '2026-11-29',
+  },
+  EC132: {
+    id: 'EC132',
+    titulo: 'EC 132/2023 — reforma tributária do consumo (ADCT, arts. 125 a 129)',
+    url: 'https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc132.htm',
+    acesso: '2026-11-29',
+  },
+  EC141: {
+    id: 'EC141',
+    titulo: 'EC 141/2026 — jornada e repouso semanal do motorista',
+    url: 'https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc141.htm',
+    acesso: '2026-11-29',
+  },
+  RS22: {
+    id: 'RS22',
+    titulo: 'Resolução do Senado nº 22/1989 — ICMS interestadual 7%/12%',
+    url: null,
+    acesso: '2026-11-29',
+    nota: 'Norma citada em docs/frete.md; a URL não foi registrada na rodada de fontes.',
+  },
+  LEI10637: {
+    id: 'LEI10637',
+    titulo: 'Lei 10.637/2002 — PIS não cumulativo',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/2002/l10637.htm',
+    acesso: '2026-11-29',
+  },
+  LEI10833: {
+    id: 'LEI10833',
+    titulo: 'Lei 10.833/2003 — COFINS não cumulativa',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/2003/l10.833.htm',
+    acesso: '2026-11-29',
+  },
+  LEI8212: {
+    id: 'LEI8212',
+    titulo: 'Lei 8.212/1991, art. 28, § 11 — base de 20% do TAC',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm',
+    acesso: '2026-11-29',
+  },
+  LEI8706: {
+    id: 'LEI8706',
+    titulo: 'Lei 8.706/1993, art. 7º, II — SEST/SENAT sobre o salário de contribuição',
+    url: 'https://www2.camara.leg.br/legin/fed/lei/1993/lei-8706-14-setembro-1993-374228-publicacaooriginal-1-pl.html',
+    acesso: '2026-11-29',
+  },
+  INRFB1234: {
+    id: 'INRFB1234',
+    titulo: 'IN RFB 1.234/2012, Anexo I — IRRF de 1,2% no transporte de cargas',
+    url: 'http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=38946',
+    acesso: '2026-11-29',
+  },
+  RIR2018: {
+    id: 'RIR2018',
+    titulo: 'Decreto 9.580/2018 (RIR/2018), art. 686, I — IRRF do TAC',
+    url: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9580.htm',
+    acesso: '2026-11-29',
+  },
+  ANTT: {
+    id: 'ANTT',
+    titulo: 'ANTT — Política Nacional de Pisos Mínimos de Frete',
+    url: 'https://www.gov.br/antt/pt-br/assuntos/cargas/politica-nacional-de-pisos-minimos-de-frete',
+    acesso: '2026-11-29',
+  },
+  SPLIT_RFB: {
+    id: 'SPLIT_RFB',
+    titulo: 'RFB — split payment: 2027 facultativo, obrigatório para B2B em 2028',
+    url: 'https://www.gov.br/fazenda/pt-br/assuntos/noticias/2026/junho/receita-federal-e-comite-gestor-do-ibs-publicam-documentacao-tecnica-da-plataforma-publica-do-split-payment',
+    acesso: '2026-11-29',
+  },
+  CONTRATO: {
+    id: 'CONTRATO',
+    titulo: 'Contrato, fatura/CT-e e política da empresa (premissa do usuário)',
+    url: null,
+    acesso: '2026-11-30',
+  },
+}
+
+const PREMISSA_OPERACIONAL = Object.freeze({
+  certeza: 'PREMISSA',
+  naturezaNumero: 'ESTIMATIVA',
+  fonte: FONTES.CONTRATO,
+  nota:
+    'Diária, dias, rota, regime da pagadora, proporção tributada e data do split vêm do contrato ' +
+    'e da política da empresa; confirme com o contador.',
+})
+
+const PROVENIENCIA_RECOMENDACAO = Object.freeze({
+  certeza: 'PREMISSA',
+  naturezaNumero: 'DERIVADO',
+  fonte: FONTES.LC214,
+  nota:
+    'Recomendação derivada do preço-teto do cenário; é uma hipótese de negociação, não uma ' +
+    'economia garantida.',
+})
+
+/**
+ * Proveniência de um ano do horizonte: 2026 é lei vigente; 2027 a 2033 são
+ * alíquotas de referência (o Senado fixa a alíquota definitiva).
+ */
+export function provenienciaDoAno(ano) {
+  const numero = Number(ano)
+  if (numero <= 2026) {
+    return {
+      certeza: 'LEI',
+      naturezaNumero: 'OFICIAL',
+      fonte: FONTES.LC214,
+      nota:
+        'Tributos de 2026 vigentes: ICMS interestadual (Resolução do Senado 22/1989), ' +
+        'PIS/COFINS e fase de teste da CBS/IBS (LC 214/2025, art. 348).',
+    }
+  }
+  return {
+    certeza: 'REFERENCIA',
+    naturezaNumero: 'ESTIMATIVA',
+    fonte: FONTES.LC214,
+    nota:
+      'Alíquota de referência; o Senado fixa a alíquota definitiva. O delta pode mudar.',
+  }
+}
+
+/** Selo das retenções na fonte: regra de lei, salvo quando a fatura é informada. */
+function provenienciaDasRetencoes(baseline, retencoes) {
+  if (!retencoes || retencoes.fonte === 'INFORMADO') {
+    return {
+      certeza: 'PREMISSA',
+      naturezaNumero: 'ESTIMATIVA',
+      fonte: FONTES.CONTRATO,
+      nota: 'Retenções informadas na fatura/CT-e; o produto não as recalcula.',
+    }
+  }
+  if (retencoes.fonte === 'SEM_RETENCAO') {
+    return {
+      certeza: 'PREMISSA',
+      naturezaNumero: 'ESTIMATIVA',
+      fonte: FONTES.CONTRATO,
+      nota: 'Cenário sem retenções na fonte; o caixa do transportador não reproduz o CT-e.',
+    }
+  }
+
+  const tipo = baseline.tipoTransportador ?? TIPO_PADRAO[baseline.perfil]
+  if (tipo === 'TAC') {
+    return {
+      certeza: 'LEI',
+      naturezaNumero: 'DERIVADO',
+      fonte: FONTES.LEI8212,
+      nota:
+        'IRRF pela tabela progressiva sobre 10% do frete (RIR/2018, art. 686, I); INSS de 11% ' +
+        'sobre 20% do frete (Lei 8.212/1991, art. 28, § 11); SEST/SENAT de 2,5% sobre 20% ' +
+        '(Lei 8.706/1993, art. 7º, II).',
+    }
+  }
+  return {
+    certeza: 'LEI',
+    naturezaNumero: 'OFICIAL',
+    fonte: FONTES.INRFB1234,
+    nota:
+      'IRRF de 1,2% sobre o frete (IN RFB 1.234/2012, Anexo I, código 6147). Simples e MEI são ' +
+      'PJ e não sofrem a retenção previdenciária do autônomo.',
+  }
+}
+
 const ANO_MIN = 2025
 const ANO_MAX = 2033
 const ANOS_NORTE = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033]
@@ -379,6 +554,14 @@ function detalharSplit({ ativo, dataInicio, valorSegregado }) {
     efeitoCaixaTransportador: arredondar(-valor),
     efeitoCaixaFisco: valor,
     comprovante: COMPROVANTE_SPLIT,
+    proveniencia: {
+      certeza: 'PREMISSA',
+      naturezaNumero: 'ESTIMATIVA',
+      fonte: FONTES.SPLIT_RFB,
+      nota:
+        'Data e abrangência são premissa: 2027 é facultativo/gradual e a obrigatoriedade entre ' +
+        'empresas deve começar em 2028. Confirme a regulamentação.',
+    },
   }
 }
 
@@ -573,7 +756,20 @@ export function calcularBaseline({
     pisCofins: arredondar(pis + cofins),
     cbsIbs: arredondar(cbs + ibs),
   }
-  const detalheCredito = { fonte: 'CALCULADO', icms: null, pisCofins: null, cbsIbs: null }
+  const detalheCredito = {
+    fonte: 'CALCULADO',
+    icms: null,
+    pisCofins: null,
+    cbsIbs: null,
+    proveniencia: {
+      certeza: 'LEI',
+      naturezaNumero: 'DERIVADO',
+      fonte: FONTES.LC214,
+      nota:
+        'Regra de crédito da LC 214/2025; a proporção tributada e o regime da pagadora são ' +
+        'premissas — confirme com o contador.',
+    },
+  }
   let creditoAproveitavel
   if (baseline.tipoOperacao === 'B2C' || !creditoDisponivel) {
     creditoAproveitavel = 0
@@ -690,6 +886,7 @@ export function calcularBaseline({
   }
 
   const rota = `${baseline.ufOrigem} → ${baseline.ufDestino}`
+  const proveniencia = provenienciaDoAno(ano)
 
   return {
     modo: baseline.modo,
@@ -707,6 +904,12 @@ export function calcularBaseline({
     tipoTransportador: baseline.tipoTransportador,
     regimePagadora: baseline.regimePagadora,
     tipoOperacao: baseline.tipoOperacao,
+
+    certeza: proveniencia.certeza,
+    naturezaNumero: proveniencia.naturezaNumero,
+    fonte: proveniencia.fonte,
+    nota: proveniencia.nota,
+    premissa: PREMISSA_OPERACIONAL,
 
     cargaDestacada,
     cargaEfetiva,
@@ -731,7 +934,7 @@ export function calcularBaseline({
     desconto,
     terceiros,
 
-    retencoes,
+    retencoes: { ...retencoes, proveniencia: provenienciaDasRetencoes(baseline, retencoes) },
     split,
     das,
 
@@ -879,9 +1082,15 @@ function cargaTransportador(baseline, calculado) {
 }
 
 function linhaDaSerie({ ano, mes, baseline, cenario, delta, politicaPreco, ehBaseline }) {
+  const proveniencia = provenienciaDoAno(ano)
   return {
     ano,
     mes,
+    certeza: proveniencia.certeza,
+    naturezaNumero: proveniencia.naturezaNumero,
+    fonte: proveniencia.fonte,
+    nota: proveniencia.nota,
+    premissa: PREMISSA_OPERACIONAL,
     dias: baseline.dias,
     diasCalendario: cenario.diasCalendario,
     bruto: cenario.bruto,
@@ -1011,6 +1220,14 @@ export function calcularBreakEven({ baseline, base, cenario, ano }) {
       ano: receitaAno,
       variacao: arredondar(receitaAno - receitaHoje),
     },
+    proveniencia: {
+      certeza: 'PREMISSA',
+      naturezaNumero: 'DERIVADO',
+      fonte: FONTES.ANTT,
+      nota:
+        'Faixa derivada do custo líquido de hoje e da carga do ano; não é cotação de mercado ' +
+        'nem piso ANTT.',
+    },
   }
 }
 
@@ -1034,6 +1251,7 @@ export function recomendar({ baseline, base, cenario, ano, breakEven: be, delta,
       texto: '',
       impactoAnual: 0,
       condicao: null,
+      ...PROVENIENCIA_RECOMENDACAO,
       ...campos,
     })
   }
