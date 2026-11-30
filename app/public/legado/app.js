@@ -2437,7 +2437,7 @@ function renderizarPerfilResultado(dados) {
 
   const notaDas =
     perfil.dasTotal !== null && perfil.dasTotal !== undefined
-      ? `<p class="perfil-res__nota">DAS estimado em ${brl(mes.das)} no mês e ${brl(totais.das)} no ano; a receita líquida do transportador fica em ${brl(mes.liquidoTransportador)} no mês.</p>`
+      ? `<p class="perfil-res__nota">DAS estimado em ${brl(mes.das)} no mês e ${brl(totais.das)} no ano; a receita líquida do transportador fica em ${brl(mes.liquidoAposDas)} no mês.</p>`
       : ''
 
   const alertasHTML = (dados.alertas ?? [])

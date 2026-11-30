@@ -681,3 +681,71 @@ A verificação de runtime está em `scripts/verificar-perfis.mjs` (CDP): confer
 (19 dias úteis), bruto, crédito e líquido do mês, troca de mês, criação/edição/exclusão de perfil, preenchimento
 da diária pelo tipo de veículo, aviso de faixa e o botão "Usar na simulação".
 
+## 15. O norte: baseline explícito (N1)
+
+O app Node expõe `POST http://localhost:5180/api/norte`. Ele fixa **o que se paga hoje** — a âncora de
+qualquer comparação com a reforma. A entrada pode vir como `{ "baseline": { ... } }` ou com os campos soltos.
+
+### Dois modos
+
+| Modo | Quando usar | O que entra |
+|---|---|---|
+| `CALCULADO` | o contrato é por diária | `diaria` × `dias`; os tributos vêm da projeção do ano |
+| `INFORMADO` | existe fatura/CT-e | `valorFrete`, `icms`, `pis`, `cofins`, `creditoTomado`, `retencoes`, `valePedagio` |
+
+Campos operacionais (herdados pelo cenário): `ano` (2025–2033), `mes`, `dias` (1–31, **fixo em todos os
+anos**), `ufOrigem`, `ufDestino`, `perfil`, `tipoTransportador`, `regimePagadora`, `tipoOperacao`,
+`aliquotaCbs`/`aliquotaIbs` (PGDAS), `dasTotal`, `insumos`, `taxasForaBase` e `desconto`.
+
+`dias` é a normalização: o calendário real do mês fica em `diasCalendario`, e a diferença vira aviso. Sem
+isso, o delta de 2027 compararia 19 dias com 20 e chamaria de tributo o que é feriado.
+
+### O que a saída separa
+
+| Bloco | Campos | Leitura |
+|---|---|---|
+| Carga | `cargaDestacada`, `cargaEfetiva` | 2026: 17,25% no documento, mas 16,25% de carga efetiva (o 1% de teste é compensado) |
+| Crédito | `creditoPotencial`, `creditoAproveitavel`, `creditoNaoAproveitado`, `creditoPct` | o potencial do documento × o que o regime da pagadora realmente toma |
+| Custo | `custoLiq = bruto − creditoAproveitavel` | o frete no resultado, depois do crédito |
+| Caixa | `desembolso`, `liquidoTransportador`, `caixaTransportador`, `caixaLiquidoTransportador`, `caixaFisco`, `caixaFiscoPagadora` | quem recebe o quê, antes e depois do DAS |
+| Terceiros | `terceiros = taxasForaBase − desconto` | o que sai do caixa e não vai nem ao transportador nem ao Fisco |
+
+A identidade completa é:
+
+```
+caixaLiquidoTransportador + caixaFisco + terceiros = desembolso
+```
+
+Sem `taxasForaBase` e `desconto`, ela se reduz à forma de dois baldes
+(`caixaLiquidoTransportador + caixaFisco = desembolso`). O terceiro balde existe para o caso geral (AUD-009);
+o campo `identidade` devolve `soma`, `desembolso`, `diferenca` e `fecha` (tolerância de R$ 0,02).
+
+`retencoes` usa as mesmas regras do CT-e Java (`app/retencoes.js` espelha `RetencaoCteService.java`):
+IRRF de 1,2% para PJ; tabela progressiva sobre 10% para TAC; INSS de 11% e SEST/SENAT de 2,5% sobre 20%;
+dispensa de IRRF abaixo de R$ 10,00. A tabela progressiva é a de referência de 2025 (premissa visível).
+
+O `liquidoTransportador` do norte é **antes** do DAS. O campo antigo de `app/perfis.js`, que já descontava o
+DAS, passou a se chamar `liquidoAposDas` para não haver duas semânticas no mesmo nome (AUD-014).
+
+### Aceite verificado
+
+Baseline 2026, 3.500,00/dia, 19 dias, SP → BA, regime regular, TDE, Lucro Real, B2B:
+
+| Linha | Valor |
+|---|---|
+| Bruto | 66.500,00 |
+| Carga destacada (17,25%) | 11.471,25 |
+| Carga efetiva (16,25%) | 10.806,25 |
+| Crédito potencial = aproveitável | 10.806,25 |
+| Custo líquido | 55.693,75 |
+| IRRF 1,2% | 798,00 |
+| Líquido ao transportador | 65.702,00 |
+| Caixa do Fisco | 798,00 |
+| Soma (65.702,00 + 798,00) | 66.500,00 |
+
+No modo `INFORMADO`, a fatura de 5.955,00 (ICMS 416,85 + PIS 98,26 + COFINS 452,58; crédito 967,69; IRRF
+71,46) reproduz o custo líquido de **4.987,31**, o líquido de **5.883,54** e o desembolso de **5.955,00**.
+
+As contas estão travadas em `app/norte.test.js` e `app/retencoes.test.js` (40 testes Node no total).
+
+

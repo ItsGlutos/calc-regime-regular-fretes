@@ -36,6 +36,7 @@ import {
   ufPorSigla,
 } from './domain.js'
 import { construirHorizonte } from './pagador.js'
+import { BaselineInvalidoError, calcularBaseline, normalizarBaseline } from './norte.js'
 import {
   ANOS_PERFIL,
   LIMITES,
@@ -1603,6 +1604,63 @@ async function pagador(entrada) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Norte: o baseline de "hoje"                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Constrói o baseline explícito do norte. Nesta fase a resposta é só o
+ * retrato do ano-base; N2 acrescenta a série de deltas e N4 a recomendação.
+ */
+async function norte(entrada) {
+  const traduzir = (erro) => {
+    if (erro instanceof BaselineInvalidoError) {
+      const http = new HttpError(400, erro.message, { campo: erro.campo })
+      http.campo = erro.campo
+      throw http
+    }
+    throw erro
+  }
+
+  let normalizado
+  try {
+    normalizado = normalizarBaseline(entrada?.baseline ?? entrada)
+  } catch (erro) {
+    traduzir(erro)
+  }
+
+  const taxas = await taxasDaRotaPerfil({
+    ufOrigem: normalizado.ufOrigem,
+    ufDestino: normalizado.ufDestino,
+  })
+
+  let calculado
+  try {
+    calculado = calcularBaseline({ baseline: normalizado, taxas })
+  } catch (erro) {
+    traduzir(erro)
+  }
+
+  const { avisos, ...baseline } = calculado
+  return {
+    baseline,
+    avisos,
+    premissas: [
+      'Baseline calculado = diária × dias; baseline informado = valores da fatura/CT-e.',
+      'Carga e tributos do ano-base vêm da projeção oficial do frete (motor do regime regular).',
+      'Em 2026 o CBS/IBS de 1% é fase de teste, compensado pelo transportador: entra na carga destacada, não na carga efetiva nem no crédito.',
+      'Retenções: IRRF de 1,2% (PJ) ou tabela progressiva sobre 10% do frete (TAC); INSS de 11% e SEST/SENAT de 2,5% sobre 20% (TAC). A tabela do IRRF é a de referência de 2025 (premissa).',
+      'O split payment ainda não incide no baseline (N6): hoje o campo é zero.',
+      'A identidade completa é caixa líquido do transportador + caixa do Fisco + terceiros = desembolso; terceiros = taxas fora da base − desconto.',
+    ],
+    fonte: {
+      projecao: true,
+      versaoBaseDados: taxas.versaoBaseDados ?? estado.motor.baseDados ?? null,
+      geradoEm: new Date().toISOString(),
+    },
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Perfis de transportadores                                           */
 /* ------------------------------------------------------------------ */
 
@@ -2003,6 +2061,11 @@ const rotas = {
   'POST /api/pagador': async (req) => {
     const corpo = await lerCorpo(req)
     return { status: 200, corpo: await pagador(corpo) }
+  },
+
+  'POST /api/norte': async (req) => {
+    const corpo = await lerCorpo(req)
+    return { status: 200, corpo: await norte(corpo) }
   },
 
   'POST /api/comparar': async (req) => {

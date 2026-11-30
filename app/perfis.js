@@ -546,7 +546,9 @@ export function calcularPerfil({
       percentualCredito: quatro(percentualCredito),
       composicao: partes,
       liquido,
-      liquidoTransportador: das === null ? null : arredondar(bruto - das),
+      // Receita do transportador depois do DAS. O `liquidoTransportador` do
+      // norte é antes do DAS; por isso este campo tem nome próprio (AUD-014).
+      liquidoAposDas: das === null ? null : arredondar(bruto - das),
       das,
       atual: Number(anoReferencia) === Number(anoHoje) && mes === Number(mesAtual),    }
   })
@@ -558,8 +560,8 @@ export function calcularPerfil({
     credito: somar('credito'),
     liquido: somar('liquido'),
     das: somar('das'),
-    liquidoTransportador:
-      perfil.dasTotal === null || perfil.dasTotal === undefined ? null : somar('liquidoTransportador'),
+    liquidoAposDas:
+      perfil.dasTotal === null || perfil.dasTotal === undefined ? null : somar('liquidoAposDas'),
     mediaMensalBruto: null,
     mediaMensalLiquido: null,
   }
