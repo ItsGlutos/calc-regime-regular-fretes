@@ -245,17 +245,20 @@ export function formatarNumero(valor, casas = 2) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Regime da empresa que PAGA o frete. O que muda é o crédito de PIS/COFINS:
- * no Lucro Real (não cumulativo) o frete usado na operação gera crédito; no
- * Lucro Presumido (cumulativo) não há crédito de PIS/COFINS sobre o frete.
- * O ICMS e o CBS/IBS são creditáveis nos dois regimes, quando destacados.
+ * Regime da empresa que PAGA o frete. O que muda é o crédito de cada tributo:
+ * no Lucro Real (não cumulativo) o frete usado na operação gera crédito de
+ * ICMS, PIS/COFINS e CBS/IBS; no Lucro Presumido (cumulativo) o PIS/COFINS não
+ * credita; no Simples/MEI não há crédito, salvo o CBS/IBS do Simples quando a
+ * pagadora apura fora do DAS.
  */
 export const REGIMES_PAGADORA = [
   {
     id: 'NAO_CUMULATIVO',
     rotulo: 'Lucro Real — não cumulativo',
     curto: 'Lucro Real',
+    creditaIcms: true,
     creditaPisCofins: true,
+    creditaCbsIbs: true,
     descricao:
       'Credita o ICMS, o PIS/COFINS (enquanto existirem) e o CBS/IBS destacados no CT-e, na proporção da operação.',
   },
@@ -263,9 +266,30 @@ export const REGIMES_PAGADORA = [
     id: 'CUMULATIVO',
     rotulo: 'Lucro Presumido — cumulativo',
     curto: 'Lucro Presumido',
+    creditaIcms: true,
     creditaPisCofins: false,
+    creditaCbsIbs: true,
     descricao:
       'Credita o ICMS e o CBS/IBS destacados; o PIS/COFINS cumulativo não gera crédito sobre o frete.',
+  },
+  {
+    id: 'SIMPLES',
+    rotulo: 'Simples Nacional',
+    curto: 'Simples',
+    creditaIcms: false,
+    creditaPisCofins: false,
+    creditaCbsIbs: false,
+    descricao:
+      'Pagadora no DAS: não credita ICMS/PIS/COFINS; o CBS/IBS só entra se ela apurar fora do DAS.',
+  },
+  {
+    id: 'MEI',
+    rotulo: 'MEI',
+    curto: 'MEI',
+    creditaIcms: false,
+    creditaPisCofins: false,
+    creditaCbsIbs: false,
+    descricao: 'Pagadora MEI: não credita ICMS/PIS/COFINS nem CBS/IBS; o custo é o preço cheio.',
   },
 ]
 
@@ -307,6 +331,12 @@ export function creditosDoPagador({ perfil, regimePagadora, tipoOperacao = 'B2B'
   const ehHibrido = perfil.id === 'SIMPLES_HIBRIDO'
   const cbsIbsDestacado = pct(percentuais.cbs) + pct(percentuais.ibs)
   const temCbsIbs = Number(ano) >= 2027
+  // Os booleanos vêm do regime da pagadora. `!== false` mantém o crédito
+  // quando a chamada não passa regime (compatibilidade com o cálculo antigo).
+  const creditaIcms = regimePagadora?.creditaIcms !== false
+  const creditaPisCofins = Boolean(regimePagadora?.creditaPisCofins)
+  const creditaCbsIbs = regimePagadora?.creditaCbsIbs !== false
+  const ehPagadoraSimples = regimePagadora?.id === 'SIMPLES' || regimePagadora?.id === 'MEI'
 
   let icms = 0
   let pisCofins = 0
@@ -314,23 +344,26 @@ export function creditosDoPagador({ perfil, regimePagadora, tipoOperacao = 'B2B'
   const notas = []
 
   if (ehRegular) {
-    icms = pct(percentuais.icms)
-    pisCofins = regimePagadora?.creditaPisCofins ? pct(percentuais.pis) + pct(percentuais.cofins) : 0
-    cbsIbs = temCbsIbs ? cbsIbsDestacado : 0
-    if (!regimePagadora?.creditaPisCofins && pct(percentuais.pis) + pct(percentuais.cofins) > 0) {
+    icms = creditaIcms ? pct(percentuais.icms) : 0
+    pisCofins = creditaPisCofins ? pct(percentuais.pis) + pct(percentuais.cofins) : 0
+    cbsIbs = temCbsIbs && creditaCbsIbs ? cbsIbsDestacado : 0
+    if (!creditaPisCofins && pct(percentuais.pis) + pct(percentuais.cofins) > 0) {
       notas.push('PIS/COFINS cumulativo não gera crédito sobre o frete: só ICMS e CBS/IBS entram.')
+    }
+    if (!creditaIcms) {
+      notas.push('A pagadora não credita ICMS sobre o frete; o destaque vira custo.')
     }
     if (Number(ano) === 2026) {
       notas.push('O CBS/IBS de 2026 é fase de teste e compensado pelo transportador: não entra no seu crédito.')
     }
   } else if (ehHibrido) {
-    cbsIbs = temCbsIbs ? cbsIbsDestacado : 0
+    cbsIbs = temCbsIbs && creditaCbsIbs ? cbsIbsDestacado : 0
     notas.push('Simples híbrido: ICMS e PIS/COFINS ficam no DAS e não são destacados para crédito.')
     if (Number(ano) === 2026) {
       notas.push('Em 2026 o destaque de 1,00% do híbrido é compensado pelo transportador e não gera crédito.')
     }
   } else {
-    cbsIbs = pct(taxaSimples)
+    cbsIbs = creditaCbsIbs ? pct(taxaSimples) : 0
     notas.push(
       'Simples/DAS e autônomo/MEI não destacam ICMS nem PIS/COFINS: o crédito é só a parcela de CBS/IBS do DAS.',
     )
@@ -347,9 +380,15 @@ export function creditosDoPagador({ perfil, regimePagadora, tipoOperacao = 'B2B'
     }
   }
 
+  if (ehPagadoraSimples) {
+    notas.push(
+      'Pagadora no Simples/MEI não credita ICMS/PIS/COFINS; o CBS/IBS só entra se ela apurar fora do DAS.',
+    )
+  }
+
   if (Number(ano) <= 2025) {
-    icms = ehRegular ? pct(percentuais.icms) : 0
-    pisCofins = ehRegular && regimePagadora?.creditaPisCofins ? pct(percentuais.pis) + pct(percentuais.cofins) : 0
+    icms = ehRegular && creditaIcms ? pct(percentuais.icms) : 0
+    pisCofins = ehRegular && creditaPisCofins ? pct(percentuais.pis) + pct(percentuais.cofins) : 0
     cbsIbs = 0
     notas.push(
       ehRegular

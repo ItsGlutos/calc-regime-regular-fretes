@@ -732,6 +732,94 @@ test('N6: split ativo gera CONFERIR_DOCUMENTO; INATIVO não gera', () => {
   )
 })
 
+/* ------------------------------------------------------------------ */
+/* N7 — pagadora no Simples/MEI e proporção por tributo                 */
+/* ------------------------------------------------------------------ */
+
+test('N7: Lucro Real credita 16,25% em 2026 e 15,5% em 2027', () => {
+  const resultado = norte()
+  const a2026 = linhaDe(resultado, 2026)
+  perto(a2026.creditoAproveitavel, 10806.25)
+  perto(a2026.creditoPct, 16.25)
+  perto(a2026.custoLiq, 55693.75)
+  const a2027 = linhaDe(resultado, 2027)
+  perto(a2027.creditoAproveitavel, 10307.5)
+  perto(a2027.creditoPct, 15.5)
+})
+
+test('N7: Lucro Presumido credita 7% em 2026 e 15,5% em 2027 (AUD-008)', () => {
+  const resultado = norte({}, { regimePagadora: 'CUMULATIVO' })
+  const a2026 = linhaDe(resultado, 2026)
+  perto(a2026.creditoAproveitavel, 4655)
+  perto(a2026.creditoPct, 7)
+  perto(a2026.custoLiq, 61845)
+  const a2027 = linhaDe(resultado, 2027)
+  perto(a2027.creditoAproveitavel, 10307.5)
+  perto(a2027.creditoPct, 15.5)
+  perto(a2027.custoLiq, 56192.5)
+})
+
+test('N7: Simples e MEI não creditam; o custo é o preço cheio', () => {
+  for (const regime of ['SIMPLES', 'MEI']) {
+    const resultado = norte({}, { regimePagadora: regime })
+    const linha = linhaDe(resultado, 2026)
+    assert.equal(linha.creditoAproveitavel, 0)
+    perto(linha.custoLiq, 66500)
+    assert.equal(linha.detalheCredito.fonte, 'CALCULADO')
+    perto(linha.detalheCredito.icms.aproveitavel, 0)
+  }
+})
+
+test('N7: proporção de 50% reduz o crédito pela metade', () => {
+  const real = norte({ proporcaoTributada: 50 })
+  const a = linhaDe(real, 2026)
+  perto(a.creditoAproveitavel, 5403.13)
+  perto(a.creditoPct, 8.125)
+  perto(a.custoLiq, 61096.87)
+  perto(a.detalheCredito.icms.aproveitavel, 2327.5)
+  perto(a.detalheCredito.pisCofins.aproveitavel, 3075.63)
+
+  const presumido = norte({ proporcaoTributada: 50 }, { regimePagadora: 'CUMULATIVO' })
+  perto(linhaDe(presumido, 2026).creditoAproveitavel, 2327.5)
+})
+
+test('N7: Simples com creditaCbsIbsSimples credita o destaque de 2027', () => {
+  const sem = norte({ anoAlvo: 2027 }, { regimePagadora: 'SIMPLES' })
+  perto(linhaDe(sem, 2027).creditoAproveitavel, 0)
+
+  const com = norte(
+    { anoAlvo: 2027 },
+    { regimePagadora: 'SIMPLES', creditaCbsIbsSimples: true },
+  )
+  const a = linhaDe(com, 2027)
+  perto(a.creditoAproveitavel, 5652.5)
+  perto(a.creditoPct, 8.5)
+  // Em 2026 não há CBS/IBS para optante do Simples (art. 348, III, "c").
+  perto(linhaDe(com, 2026).creditoAproveitavel, 0)
+})
+
+test('N7: B2C não gera crédito em nenhum regime', () => {
+  for (const regime of ['NAO_CUMULATIVO', 'CUMULATIVO', 'SIMPLES', 'MEI']) {
+    const resultado = norte({}, { regimePagadora: regime, tipoOperacao: 'B2C' })
+    for (const ano of [2026, 2027, 2033]) {
+      assert.equal(linhaDe(resultado, ano).creditoAproveitavel, 0)
+      perto(linhaDe(resultado, ano).custoLiq, 66500)
+    }
+  }
+})
+
+test('N7: o detalhe por tributo soma o crédito aproveitável', () => {
+  const resultado = norte()
+  for (const ano of [2026, 2027, 2033]) {
+    const linha = linhaDe(resultado, ano)
+    const soma =
+      linha.detalheCredito.icms.aproveitavel +
+      linha.detalheCredito.pisCofins.aproveitavel +
+      linha.detalheCredito.cbsIbs.aproveitavel
+    perto(soma, linha.creditoAproveitavel)
+  }
+})
+
 
 
 test('ano da visão mensal fora do horizonte é recusado', () => {

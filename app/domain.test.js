@@ -87,5 +87,10 @@ test('as alíquotas do app são as da tabela de transição', () => {
     cbs: 0.9, ibsUf: 0.1, ibsMun: 0, fase: 'TESTE', rotulo: 'Fase de teste',
   })
   assert.equal(PERFIS.find((p) => p.id === 'REGIME_REGULAR').id, 'REGIME_REGULAR')
-  assert.equal(REGIMES_PAGADORA.length, 2)
+  assert.deepEqual(
+    REGIMES_PAGADORA.map((regime) => regime.id),
+    ['NAO_CUMULATIVO', 'CUMULATIVO', 'SIMPLES', 'MEI'],
+  )
+  assert.equal(REGIMES_PAGADORA.find((r) => r.id === 'SIMPLES').creditaCbsIbs, false)
+  assert.equal(REGIMES_PAGADORA.find((r) => r.id === 'NAO_CUMULATIVO').creditaIcms, true)
 })

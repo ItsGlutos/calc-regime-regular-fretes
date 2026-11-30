@@ -887,3 +887,40 @@ O `desembolso` é idêntico com o split ligado ou desligado; o líquido cai exat
 segregado. O motor Java passou a receber `splitPayment`, `splitDataInicio` e `splitAbrangencia` no
 CT-e: o topo e o comparativo usam a mesma regra, e o `liquidoTransportador` do topo agora desconta o
 split (AUD-002/AUD-003). A recomendação `CONFERIR_DOCUMENTO` passa a disparar com o split ativo.
+
+### Pagadora no Simples/MEI e proporção por tributo (N7)
+
+O regime da pagadora ganhou `SIMPLES` e `MEI`, e o crédito passou a ser aplicado **por tributo**:
+
+| Regime | `creditaIcms` | `creditaPisCofins` | `creditaCbsIbs` |
+|---|---:|---:|---:|
+| `NAO_CUMULATIVO` (Lucro Real) | sim | sim | sim |
+| `CUMULATIVO` (Lucro Presumido) | sim | não | sim |
+| `SIMPLES` | não | não | não (padrão) |
+| `MEI` | não | não | não |
+
+`proporcaoTributada` (0–100, padrão 100) entra em cada tributo separadamente:
+
+```
+creditoAproveitavel_t = min(creditoPotencial_t × proporcaoTributada/100, destaque_t)
+creditoAproveitavel   = Σ_t creditoAproveitavel_t
+```
+
+O baseline traz `detalheCredito` com `potencial`, `destaque`, `aproveitavel` e `limitado` por tributo.
+`creditaCbsIbsSimples` (só para `SIMPLES`) libera o crédito do CBS/IBS destacado — nunca em 2026
+(art. 348, III, “c”). B2C zera o crédito em qualquer regime.
+
+Aceite (66.500,00, 19 dias, SP → BA, B2B):
+
+| Cenário | 2026 | 2027 |
+|---|---:|---:|
+| Lucro Real | 10.806,25 (16,25%) | 10.307,50 (15,5%) |
+| Lucro Presumido | 4.655,00 (7,0%) | 10.307,50 (15,5%) |
+| Simples | 0,00 | 0,00 |
+| MEI | 0,00 | 0,00 |
+| Lucro Real com 50% | 5.403,13 (8,125%) | — |
+| Lucro Presumido com 50% | 2.327,50 (3,5%) | — |
+
+O custo do Lucro Real com 50% é 61.096,87. O Presumido de 2027 credita **15,5%** (ICMS 7% +
+CBS/IBS 8,5%), não 7,0% — correção do AUD-008. O Simples com `creditaCbsIbsSimples` credita
+5.652,50 em 2027.

@@ -30,6 +30,7 @@
  */
 import {
   PERFIS,
+  REGIMES_PAGADORA,
   arredondar,
   creditosDoPagador,
   perfilPorId,
@@ -250,8 +251,16 @@ export function normalizarBaseline(entrada) {
   if (!regimePagadora) {
     throw new BaselineInvalidoError(
       'regimePagadora',
-      `Regime da pagadora inválido. Use ${['NAO_CUMULATIVO', 'CUMULATIVO'].join(', ')}.`,
+      `Regime da pagadora inválido. Use ${REGIMES_PAGADORA.map((regime) => regime.id).join(', ')}.`,
     )
+  }
+  const creditaCbsIbsSimples = booleano(
+    entrada.creditaCbsIbsSimples,
+    'creditaCbsIbsSimples',
+    false,
+  )
+  if (creditaCbsIbsSimples && regimePagadora.id !== 'SIMPLES') {
+    avisos.push('creditaCbsIbsSimples só vale para a pagadora no Simples; o campo foi ignorado.')
   }
 
   const tipoOperacao = texto(entrada.tipoOperacao ?? 'B2B').toUpperCase()
@@ -339,6 +348,7 @@ export function normalizarBaseline(entrada) {
     tipoTransportador,
     regimePagadora: regimePagadora.id,
     tipoOperacao,
+    creditaCbsIbsSimples,
     aliquotaCbs,
     aliquotaIbs,
     dasTotal,
@@ -522,7 +532,11 @@ export function calcularBaseline({
   const cargaEfetiva = ano <= 2026 ? arredondar(icms + pis + cofins) : cargaDestacada
 
   const perfil = perfilPorId(baseline.perfil)
-  const regime = regimePagadoraPorId(baseline.regimePagadora)
+  const regimeBase = regimePagadoraPorId(baseline.regimePagadora)
+  const regime =
+    baseline.creditaCbsIbsSimples && regimeBase?.id === 'SIMPLES'
+      ? { ...regimeBase, creditaCbsIbs: true }
+      : regimeBase
   const regimePleno = regimePagadoraPorId('NAO_CUMULATIVO')
   if (!perfil) throw new BaselineInvalidoError('perfil', 'Perfil do transportador inválido.')
   if (!regime) throw new BaselineInvalidoError('regimePagadora', 'Regime da pagadora inválido.')
@@ -554,21 +568,46 @@ export function calcularBaseline({
   })
 
   const proporcao = Math.max(0, Math.min(100, Number(proporcaoTributada) || 0))
+  const destaqueCredito = {
+    icms: arredondar(icms),
+    pisCofins: arredondar(pis + cofins),
+    cbsIbs: arredondar(cbs + ibs),
+  }
+  const detalheCredito = { fonte: 'CALCULADO', icms: null, pisCofins: null, cbsIbs: null }
   let creditoAproveitavel
   if (baseline.tipoOperacao === 'B2C' || !creditoDisponivel) {
     creditoAproveitavel = 0
-  } else {
-    const creditoBase =
-      usaFatura && baseline.creditoTomado !== null && baseline.creditoTomado !== undefined
-        ? arredondar(baseline.creditoTomado)
-        : arredondar((bruto * calculado.percentual) / 100)
-    if (usaFatura && creditoBase > creditoPotencial + 0.02) {
+    detalheCredito.fonte = baseline.tipoOperacao === 'B2C' ? 'B2C' : 'SEM_CREDITO'
+  } else if (usaFatura && baseline.creditoTomado !== null && baseline.creditoTomado !== undefined) {
+    const creditoBase = arredondar(baseline.creditoTomado)
+    if (creditoBase > creditoPotencial + 0.02) {
       avisos.push(
         `O crédito informado (R$ ${formatar(creditoBase)}) é maior que a carga efetiva do ano ` +
           `(R$ ${formatar(creditoPotencial)}). Confira a fatura.`,
       )
     }
     creditoAproveitavel = arredondar((creditoBase * proporcao) / 100)
+    detalheCredito.fonte = 'INFORMADO'
+    detalheCredito.total = creditoBase
+  } else {
+    // Proporção por tributo: cada crédito é limitado ao destaque do próprio
+    // tributo. O total é a soma dos aproveitáveis, não uma proporção do total.
+    let soma = 0
+    for (const tributo of ['icms', 'pisCofins', 'cbsIbs']) {
+      const percentual = Number(calculado[tributo]) || 0
+      const potencial = arredondar((bruto * percentual) / 100)
+      const destaque = destaqueCredito[tributo]
+      const proporcional = (potencial * proporcao) / 100
+      const aproveitavel = arredondar(Math.min(proporcional, destaque))
+      detalheCredito[tributo] = {
+        potencial,
+        destaque,
+        aproveitavel,
+        limitado: proporcional > destaque + 0.005,
+      }
+      soma += aproveitavel
+    }
+    creditoAproveitavel = arredondar(soma)
   }
   creditoAproveitavel = Math.max(0, Math.min(creditoAproveitavel, bruto))
   const creditoNaoAproveitado = arredondar(Math.max(0, creditoPotencial - creditoAproveitavel))
@@ -683,6 +722,7 @@ export function calcularBaseline({
     creditoAproveitavel,
     creditoNaoAproveitado,
     creditoPct,
+    detalheCredito,
     custoLiq,
 
     desembolso,
@@ -853,6 +893,7 @@ function linhaDaSerie({ ano, mes, baseline, cenario, delta, politicaPreco, ehBas
     creditoAproveitavel: cenario.creditoAproveitavel,
     creditoNaoAproveitado: cenario.creditoNaoAproveitado,
     creditoPct: cenario.creditoPct,
+    detalheCredito: cenario.detalheCredito,
     custoLiq: cenario.custoLiq,
     desembolso: cenario.desembolso,
     terceiros: cenario.terceiros,

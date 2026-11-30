@@ -724,7 +724,7 @@ Entrada:
   - B2C: `0`.
 - Lucro Real com `proporcaoTributada = 50`: `creditoAproveitavel = 5.403,13` (8,125%); `custoLiq = 61.096,87`.
 - Lucro Presumido com 50%: `creditoAproveitavel = 2.327,50` (3,5%).
-- 2027, Lucro Real: `15,5%`; Presumido: `7,0%`; Simples: `0` (ou o destaque se `creditaCbsIbsSimples=true`).
+- 2027, Lucro Real: `15,5%`; Presumido: `15,5%` (ICMS 7% + CBS/IBS 8,5%) — AUD-008; Simples: `0` (ou o destaque se `creditaCbsIbsSimples=true`).
 - Nenhum cenário B2C com crédito > 0.
 
 **(9) Risco se não fizer.** O produto recomenda um preço-teto alto demais para pagadoras Simples/MEI e para operações mistas; o usuário paga mais do que deveria e não recupera o crédito.
