@@ -9,6 +9,8 @@ import {
   montarDelta,
   normalizarBaseline,
   normalizarCenario,
+  serieAnual,
+  serieMensal,
 } from './norte.js'
 
 const perto = (atual, esperado, tolerancia = 0.02) =>
@@ -231,6 +233,7 @@ function norte(extraCenario = {}, extraBaseline = {}) {
   return construirNorte({
     baseline,
     taxas: taxasDeTeste(),
+    anoMensal: extraCenario.anoMensal,
     ...normalizarCenario(extraCenario),
   })
 }
@@ -367,4 +370,96 @@ test('o cenário recusa política inválida, preço negociado zero e split ativo
       `esperava erro em ${campo}`,
     )
   }
+})
+
+/* ------------------------------------------------------------------ */
+/* N3 — série mensal e anual normalizada                               */
+/* ------------------------------------------------------------------ */
+
+test('2026: 228 dias normalizados, 798.000,00 contra 885.500,00 de calendário', () => {
+  const resultado = norte()
+  const ano = resultado.anos.find((linha) => linha.ano === 2026)
+  assert.equal(ano.diasNormalizadosAno, 228)
+  assert.equal(ano.diasCalendario, 253)
+  assert.equal(ano.mesRepresentativo, 11)
+  perto(ano.totalAnoNormalizado, 798000)
+  perto(ano.totalAnoCalendario, 885500)
+  assert.equal(resultado.normalizacao.dias, 19)
+  assert.equal(resultado.normalizacao.diasCalendario, 253)
+  perto(resultado.normalizacao.totalAnoNormalizado, 798000)
+})
+
+test('2027: 255 dias de calendário, 892.500,00, e novembro com 20 dias', () => {
+  const resultado = norte({ anoMensal: 2027 })
+  const ano = resultado.anos.find((linha) => linha.ano === 2027)
+  assert.equal(ano.diasCalendario, 255)
+  perto(ano.totalAnoNormalizado, 798000)
+  perto(ano.totalAnoCalendario, 892500)
+  assert.equal(resultado.anoMensal, 2027)
+  assert.equal(resultado.meses.find((mes) => mes.mes === 11).diasCalendario, 20)
+})
+
+test('a soma dos 12 meses é igual ao ano, no normalizado e no calendário', () => {
+  for (const ano of [2026, 2027]) {
+    const resultado = norte({ anoMensal: ano })
+    const linha = resultado.anos.find((item) => item.ano === ano)
+    assert.equal(resultado.meses.length, 12)
+    assert.deepEqual(
+      resultado.meses.map((mes) => mes.mes),
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    )
+    const normalizado = resultado.meses.reduce((soma, mes) => soma + mes.totalMesNormalizado, 0)
+    const calendario = resultado.meses.reduce((soma, mes) => soma + mes.totalMesCalendario, 0)
+    perto(normalizado, linha.totalAnoNormalizado)
+    perto(calendario, linha.totalAnoCalendario)
+  }
+})
+
+test('novembro/2026 tem 66.500,00 normalizado e 66.500,00 de calendário', () => {
+  const novembro = norte().meses.find((mes) => mes.mes === 11)
+  perto(novembro.totalMesNormalizado, 66500)
+  perto(novembro.totalMesCalendario, 66500)
+  assert.equal(novembro.dias, 19)
+  assert.equal(novembro.diasCalendario, 19)
+})
+
+test('o delta anual é o mensal vezes 12 e mantém a identidade', () => {
+  const resultado = norte()
+  const linha2027 = resultado.anos.find((linha) => linha.ano === 2027)
+  const linha2033 = resultado.anos.find((linha) => linha.ano === 2033)
+  perto(linha2027.delta.custo, 498.75)
+  perto(linha2027.deltaAnual.custo, 5985)
+  perto(linha2033.deltaAnual.custo, -85785)
+  assert.equal(linha2027.deltaAnual.identidade.fecha, true)
+  assert.equal(linha2033.deltaAnual.identidade.fecha, true)
+})
+
+test('22 dias fixos: normalizado de 924.000,00 e calendário de 885.500,00', () => {
+  const resultado = norte({}, { dias: 22 })
+  const ano = resultado.anos.find((linha) => linha.ano === 2026)
+  assert.equal(ano.diasNormalizadosAno, 264)
+  perto(ano.totalAnoNormalizado, 924000)
+  perto(ano.totalAnoCalendario, 885500)
+})
+
+test('serieAnual e serieMensal expõem o mesmo motor', () => {
+  const baseline = normalizarBaseline({
+    ano: 2026,
+    mes: 11,
+    dias: 19,
+    diaria: 3500,
+  })
+  const taxas = taxasDeTeste()
+  const anos = serieAnual({ baseline, taxas, ...normalizarCenario({}) })
+  const meses = serieMensal({ baseline, taxas, ...normalizarCenario({}), anoMensal: 2027 })
+  assert.equal(anos.length, 8)
+  assert.equal(meses.length, 12)
+  assert.equal(meses[0].ano, 2027)
+})
+
+test('ano da visão mensal fora do horizonte é recusado', () => {
+  assert.throws(
+    () => norte({ anoMensal: 2034 }),
+    (erro) => erro instanceof BaselineInvalidoError && erro.campo === 'anoMensal',
+  )
 })

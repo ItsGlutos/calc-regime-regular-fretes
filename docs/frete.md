@@ -746,7 +746,7 @@ Baseline 2026, 3.500,00/dia, 19 dias, SP → BA, regime regular, TDE, Lucro Real
 No modo `INFORMADO`, a fatura de 5.955,00 (ICMS 416,85 + PIS 98,26 + COFINS 452,58; crédito 967,69; IRRF
 71,46) reproduz o custo líquido de **4.987,31**, o líquido de **5.883,54** e o desembolso de **5.955,00**.
 
-As contas estão travadas em `app/norte.test.js` e `app/retencoes.test.js` (53 testes Node no total).
+As contas estão travadas em `app/norte.test.js` e `app/retencoes.test.js` (61 testes Node no total).
 
 ### A série de deltas (N2)
 
@@ -780,6 +780,33 @@ Aceite (3.500/dia, 19 dias, SP → BA, regular, TDE, Lucro Real, B2B):
 
 A série é sempre de 2026 a 2033, com `ehBaseline: true` na linha do ano-base. O `baseline` continua
 voltando junto na resposta. O split payment e o piso do Simples ficam para o N4/N6.
+
+### Série mensal e anual normalizada (N3)
+
+A resposta separa **ano normalizado** de **calendário real**:
+
+| Campo anual | Significado |
+|---|---|
+| `diasNormalizadosAno` | `dias × 12` — o volume que o delta usa |
+| `diasCalendario` | dias úteis reais do ano (253 em 2026, 255 em 2027) |
+| `totalAnoNormalizado` | `bruto × 12` |
+| `totalAnoCalendario` | `diária × dias úteis reais do ano` |
+| `mesRepresentativo` | mês do baseline (ex.: 11) |
+| `deltaAnual` | o delta do ano normalizado; o `delta` da linha continua sendo o do mês representativo |
+
+`meses[]` traz os **12 meses** do ano escolhido (`anoMensal`, padrão o ano-base), cada um com `dias`
+normalizado, `diasCalendario` do mês, `totalMesNormalizado` e `totalMesCalendario`.
+
+A soma dos 12 meses é **igual** ao ano, no normalizado e no calendário. Aceite (19 dias/mês, 3.500/dia):
+
+| Ano | Dias normalizados | Total normalizado | Dias de calendário | Total calendário |
+|---|---:|---:|---:|---:|
+| 2026 | 228 | 798.000,00 | 253 | 885.500,00 |
+| 2027 | 228 | 798.000,00 | 255 | 892.500,00 |
+
+A diferença de 87.500,00 em 2026 é calendário (um dia a mais por mês útil), não tributo. Por isso a
+headline usa `deltaAnual`; a visão calendário serve para ver feriados e escala, não para comparar a reforma.
+
 
 
 

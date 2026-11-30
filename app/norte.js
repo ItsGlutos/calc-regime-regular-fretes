@@ -36,7 +36,7 @@ import {
   regimePagadoraPorId,
   ufPorSigla,
 } from './domain.js'
-import { diasNoMes } from './perfis.js'
+import { MESES, calendarioDoAno, diasNoMes } from './perfis.js'
 import { fatorRepasse } from './pagador.js'
 import { calcularRetencoes } from './retencoes.js'
 
@@ -724,10 +724,10 @@ function cargaTransportador(baseline, calculado) {
   return calculado.cargaEfetivaPct
 }
 
-function linhaDaSerie({ ano, baseline, cenario, delta, politicaPreco }) {
+function linhaDaSerie({ ano, mes, baseline, cenario, delta, politicaPreco, ehBaseline }) {
   return {
     ano,
-    mes: baseline.mes,
+    mes,
     dias: baseline.dias,
     diasCalendario: cenario.diasCalendario,
     bruto: cenario.bruto,
@@ -751,7 +751,7 @@ function linhaDaSerie({ ano, baseline, cenario, delta, politicaPreco }) {
     caixaFiscoPagadora: cenario.caixaFiscoPagadora,
     split: cenario.split,
     politicaPreco,
-    ehBaseline: ano === Number(baseline.ano),
+    ehBaseline,
     delta,
   }
 }
@@ -779,6 +779,7 @@ export function construirNorte({
   creditoDisponivel = true,
   incluirRetencoes = true,
   splitPayment = 'AUTO',
+  anoMensal = null,
 }) {
   if (!baseline || typeof baseline !== 'object') {
     throw new BaselineInvalidoError('baseline', 'Envie o baseline normalizado.')
@@ -838,57 +839,151 @@ export function construirNorte({
     )
   }
 
-  const serie = ANOS_NORTE.map((ano) => {
-    const referencia =
-      ano === Number(baseline.ano)
-        ? base
-        : calcularBaseline({
-            baseline: { ...baseline, ano, avisos: [] },
-            taxas,
-            bruto: base.bruto,
-            ...opcoes,
-          })
-    const cargaAno = cargaTransportador(baseline, referencia)
+  const anoBasePadrao = ANOS_NORTE.includes(Number(baseline.ano))
+    ? Number(baseline.ano)
+    : ANOS_NORTE[0]
+  const anoMensalNumero =
+    anoMensal === undefined || anoMensal === null ? anoBasePadrao : Number(anoMensal)
+  if (!Number.isInteger(anoMensalNumero) || !ANOS_NORTE.includes(anoMensalNumero)) {
+    throw new BaselineInvalidoError(
+      'anoMensal',
+      `Ano da visão mensal inválido. Use ${ANOS_NORTE.join(', ')}.`,
+    )
+  }
 
-    let bruto
-    if (politica === 'TRAVADO') {
-      bruto = base.bruto
-    } else if (politica === 'REPASSE') {
-      const fator = fatorRepasse(cargaBase, cargaAno)
+  const referenciaDoAno = (ano) =>
+    ano === Number(baseline.ano)
+      ? base
+      : calcularBaseline({
+          baseline: { ...baseline, ano, avisos: [] },
+          taxas,
+          bruto: base.bruto,
+          ...opcoes,
+        })
+
+  const precoDoAno = (ano, referencia) => {
+    if (politica === 'TRAVADO') return base.bruto
+    if (politica === 'REPASSE') {
+      const fator = fatorRepasse(cargaBase, cargaTransportador(baseline, referencia))
       if (fator === null) {
         throw new BaselineInvalidoError(
           'politicaPreco',
           `Não é possível repassar a carga de ${ano}: a carga do transportador chega a 100%.`,
         )
       }
-      bruto = arredondar(base.bruto * fator)
-    } else {
-      bruto = arredondar(diariaCenario * baseline.dias)
+      return arredondar(base.bruto * fator)
     }
+    return arredondar(diariaCenario * baseline.dias)
+  }
 
-    const cenario =
-      Math.abs(bruto - referencia.bruto) <= 0.005 &&
-      (ano !== Number(baseline.ano) || (proporcao === 100 && creditoDisponivel && incluirRetencoes))
-        ? referencia
-        : calcularBaseline({
-            baseline: { ...baseline, ano, avisos: [] },
-            taxas,
-            bruto,
-            ...opcoes,
-          })
+  const cenarioDoAno = (ano, referencia, bruto) =>
+    Math.abs(bruto - referencia.bruto) <= 0.005 &&
+    (ano !== Number(baseline.ano) || (proporcao === 100 && creditoDisponivel && incluirRetencoes))
+      ? referencia
+      : calcularBaseline({
+          baseline: { ...baseline, ano, avisos: [] },
+          taxas,
+          bruto,
+          ...opcoes,
+        })
 
-    return linhaDaSerie({
+  const anualizar = (linha) => ({
+    ...linha,
+    custoLiq: arredondar(linha.custoLiq * 12),
+    desembolso: arredondar(linha.desembolso * 12),
+    creditoAproveitavel: arredondar(linha.creditoAproveitavel * 12),
+    caixaLiquidoTransportador: arredondar(linha.caixaLiquidoTransportador * 12),
+    caixaFisco: arredondar(linha.caixaFisco * 12),
+  })
+
+  const anos = ANOS_NORTE.map((ano) => {
+    const referencia = referenciaDoAno(ano)
+    const bruto = precoDoAno(ano, referencia)
+    const cenario = cenarioDoAno(ano, referencia, bruto)
+    const calendario = calendarioDoAno(ano, 'UTEIS')
+    const linha = linhaDaSerie({
       ano,
+      mes: baseline.mes,
       baseline,
       cenario,
       delta: montarDelta(base, cenario),
       politicaPreco: politica,
+      ehBaseline: ano === Number(baseline.ano),
     })
+
+    // A soma dos 12 meses calendário tem de ser exatamente o total anual. Por
+    // isso o total é a soma dos totais mensais arredondados, não uma única
+    // multiplicação que poderia divergir um centavo.
+    const totalAnoCalendario = MESES.reduce(
+      (soma, { mes }) => arredondar(soma + arredondar(cenario.diaria * diasNoMes(ano, mes, 'UTEIS'))),
+      0,
+    )
+
+    return {
+      ...linha,
+      mesRepresentativo: baseline.mes,
+      // Na linha anual, `diasCalendario` é o total do ano (253 em 2026), não o
+      // mês representativo. `dias` continua sendo o mensal normalizado.
+      diasCalendarioMes: linha.diasCalendario,
+      diasCalendario: calendario.totalDias,
+      diasNormalizadosAno: baseline.dias * 12,
+      totalAnoNormalizado: arredondar(cenario.bruto * 12),
+      totalAnoCalendario,
+      deltaAnual: montarDelta(anualizar(base), anualizar(cenario)),
+    }
   })
+
+  const referenciaMensal = referenciaDoAno(anoMensalNumero)
+  const brutoMensal = precoDoAno(anoMensalNumero, referenciaMensal)
+  const meses = MESES.map(({ mes, nome, curto }) => {
+    const noMesBase =
+      anoMensalNumero === Number(baseline.ano) &&
+      mes === Number(baseline.mes) &&
+      Math.abs(brutoMensal - base.bruto) <= 0.005 &&
+      proporcao === 100 &&
+      creditoDisponivel &&
+      incluirRetencoes
+    const cenario = noMesBase
+      ? base
+      : calcularBaseline({
+          baseline: { ...baseline, ano: anoMensalNumero, mes, avisos: [] },
+          taxas,
+          bruto: brutoMensal,
+          ...opcoes,
+        })
+    const linha = linhaDaSerie({
+      ano: anoMensalNumero,
+      mes,
+      baseline,
+      cenario,
+      delta: montarDelta(base, cenario),
+      politicaPreco: politica,
+      ehBaseline: anoMensalNumero === Number(baseline.ano) && mes === Number(baseline.mes),
+    })
+    return {
+      ...linha,
+      nome,
+      curto,
+      totalMesNormalizado: cenario.bruto,
+      totalMesCalendario: arredondar(cenario.diaria * cenario.diasCalendario),
+    }
+  })
+
+  const linhaDoAnoMensal = anos.find((linha) => linha.ano === anoMensalNumero)
 
   return {
     baseline: base,
-    serie,
+    serie: anos,
+    anos,
+    meses,
+    anoMensal: anoMensalNumero,
+    normalizacao: {
+      dias: baseline.dias,
+      diasNormalizadosAno: baseline.dias * 12,
+      diasCalendario: linhaDoAnoMensal.diasCalendario,
+      totalAnoNormalizado: linhaDoAnoMensal.totalAnoNormalizado,
+      totalAnoCalendario: linhaDoAnoMensal.totalAnoCalendario,
+    },
     politicaPreco: politica,
     diariaNegociada: politica === 'NEGOCIADO' ? diariaCenario : null,
     proporcaoTributada: proporcao,
@@ -897,6 +992,16 @@ export function construirNorte({
     splitPayment: split,
     avisos,
   }
+}
+
+/** Série anual do norte, de 2026 a 2033. */
+export function serieAnual(opcoes) {
+  return construirNorte(opcoes).anos
+}
+
+/** Série mensal do ano escolhido (`anoMensal`, padrão o ano-base). */
+export function serieMensal(opcoes) {
+  return construirNorte(opcoes).meses
 }
 
 function formatar(valor) {

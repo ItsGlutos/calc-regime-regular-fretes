@@ -1637,17 +1637,26 @@ async function norte(entrada) {
 
   let resultado
   try {
-    resultado = construirNorte({ baseline: normalizado, taxas, ...cenario })
+    resultado = construirNorte({
+      baseline: normalizado,
+      taxas,
+      ...cenario,
+      anoMensal: entrada?.anoMensal ?? entrada?.cenario?.anoMensal ?? null,
+    })
   } catch (erro) {
     traduzir(erro)
   }
 
-  const { serie } = resultado
+  const { serie, anos, meses } = resultado
   const { avisos: avisosDoBaseline, ...baseline } = resultado.baseline
   const avisos = resultado.avisos.length > 0 ? resultado.avisos : avisosDoBaseline
   return {
     baseline,
     serie,
+    anos,
+    meses,
+    anoMensal: resultado.anoMensal,
+    normalizacao: resultado.normalizacao,
     cenario: {
       politicaPreco: resultado.politicaPreco,
       diariaNegociada: resultado.diariaNegociada,
@@ -1664,6 +1673,8 @@ async function norte(entrada) {
       'Retenções: IRRF de 1,2% (PJ) ou tabela progressiva sobre 10% do frete (TAC); INSS de 11% e SEST/SENAT de 2,5% sobre 20% (TAC). A tabela do IRRF é a de referência de 2025 (premissa).',
       'ΔCusto = ΔCaixa − ΔCrédito. A identidade vale porque o cenário herda vale-pedágio, taxas fora da base e desconto.',
       'Preço travado mantém o bruto; repasse preserva a receita do transportador pela carga efetiva; negociado usa a diária informada × os dias normalizados.',
+      'A série anual usa dias normalizados (dias × 12); a visão calendário usa os dias úteis reais do ano e serve para ver o efeito dos feriados, não para comparar tributo.',
+      'A soma dos 12 meses é igual ao ano; o delta headline é o anual normalizado (deltaAnual) e o mensal fica em delta.',
       'O split payment ainda não incide (N6): nesta fase o cenário aceita AUTO ou INATIVO e o valor segregado é zero.',
       'A identidade de caixa é caixa líquido do transportador + caixa do Fisco + terceiros = desembolso; terceiros = taxas fora da base − desconto.',
     ],
