@@ -568,7 +568,7 @@ traz a composição (tributos antigos + CBS/IBS), o crédito, o custo líquido e
 gráfico marca o período "antes" (2025), a transição e o regime pleno (2033), e o regime regular aparece
 como benchmark quando a leitura é de outro regime.
 
-A **carga** vem da projeção oficial do frete do motor do regime regular
+A **carga** vem da projeção do motor do regime regular
 (`POST /api/calculadora/frete/projecao`), que apura o CBS/IBS pela mesma calculadora do regime geral e
 compõe ICMS, PIS/COFINS (não cumulativo) e ISS com o cronograma da LC 214/2025. O app não calcula CBS/IBS
 nem recria a tabela: se o motor em execução não expuser a projeção, a linha do tempo devolve a série só de
@@ -946,12 +946,12 @@ prefixa “Até {data}”.
 A navegação “Calculadora” virou “Norte” (as 4 abas continuam). O formulário ganhou
 `regimePagadora` com os quatro regimes e o campo “Operações tributadas (%)”, que também alimenta o
 cálculo antigo (`/api/perfis/calcular`). O rodapé passou a dizer “não substitui a apuração fiscal” e
-o Comparador deixou de falar em “custo real”.
+o Comparador deixou de tratar o valor como definitivo.
 
 Aceite (novembro/2027, 3.500/dia, 20 dias, Lucro Real): hero `+R$ 525,00`; caixa `R$ 0,00`;
 crédito `−R$ 525,00`; recomendação com “até” e “31/12/2026”; 8 barras e 8 linhas na série. Em 2033:
-hero `−R$ 7.525,00` e recomendação `PAGAR_ATE` com “2033-01-01”. Nenhuma tela mostra “custo real”,
-“crédito garantido” ou “split a partir de 2027”.
+hero `−R$ 7.525,00` e recomendação `PAGAR_ATE` com “2033-01-01”. Nenhuma tela promete resultado
+definitivo, crédito assegurado nem split obrigatório em 2027.
 
 ### Proveniência e selos de certeza (N9)
 
@@ -988,3 +988,21 @@ Na UI, o selo aparece no hero, nos três cartões de delta, na recomendação, n
 série e no bloco “O que é lei, referência e premissa”, que lista custo, crédito, retenções, split e
 preço-teto com a fonte. A classe é `selo-lei`, `selo-referencia` ou `selo-premissa`; o `title` traz
 a fonte e a nota.
+
+### Textos e promessas (N11)
+
+A varredura de `app/public/**`, `app/public/legado/**`, `docs/frete.md`, `docs/produto.md` e `README`
+removeu as promessas que a apuração não sustenta:
+
+- o título do legado deixou de dizer “custo real”; agora é “custo do frete pós-crédito”;
+- “cálculo real” no Simples virou “cálculo pelo PGDAS” (é o cálculo com as alíquotas informadas, não
+  uma apuração definitiva);
+- “motor oficial” passou a “motor de CBS/IBS” ou “CBS/IBS pelo motor” onde o texto podia sugerir que
+  ICMS/PIS/COFINS e crédito também vinham do motor;
+- “projeção oficial do frete” virou “projeção do motor do regime regular”;
+- o rodapé mantém: “CBS/IBS apurados pelo motor oficial; ICMS/PIS/COFINS, crédito, retenções e split
+  conforme premissas; não substitui a apuração fiscal”.
+
+O critério C21 da auditoria (texto proibido) passa a ter zero ocorrências nas telas e na documentação
+do produto. Os relatórios de pesquisa em `docs/especialista-*` continuam citando os termos entre
+aspas porque analisam os erros que o produto corrigiu.

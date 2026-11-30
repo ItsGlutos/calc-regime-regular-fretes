@@ -799,7 +799,7 @@ function renderizarCalculadora() {
         : 'Neste cenário não há crédito: o líquido é o frete bruto.'
   $('#chartInsight').innerHTML = insight
   $('#heroInsight').innerHTML = !linhaNorte
-    ? 'Não foi possível calcular a diferença; o motor oficial não respondeu.'
+    ? 'Não foi possível calcular a diferença; o motor de CBS/IBS não respondeu.'
     : delta.custo > 0.005
       ? `Você paga <b>${brl(delta.custo)}</b> a mais por mês; veja a recomendação.`
       : delta.custo < -0.005
@@ -807,7 +807,7 @@ function renderizarCalculadora() {
         : 'Sem diferença contra hoje neste ano.'
 
   $('#premResumo').textContent = `${regime} · ${operacao} · ${rota}`
-  $('#formNote').textContent = `LC 214/2025 · motor ${estado.opcoes?.motor?.versao || 'oficial'} · base ${base}`
+  $('#formNote').textContent = `LC 214/2025 · CBS/IBS pelo motor ${estado.opcoes?.motor?.versao || 'oficial'} · base ${base}`
 
   $('#sideCenarioNome').textContent = dados.perfil.nome || 'Cenário atual'
   $('#sideCenarioMeta').innerHTML = `${esc(rota)} · ${mes.curto} ${ano}<br>${esc(regime)} · ${esc(operacao)}`
@@ -817,7 +817,7 @@ function renderizarCalculadora() {
   $('#footerData').textContent = `Atualizado em ${dataDeHoje()}`
   $('#hFooterData').textContent = `Atualizado em ${dataDeHoje()}`
   $('#compFooterData').textContent = `Atualizado em ${dataDeHoje()}`
-  $('#memFooterData').textContent = `Base ${base} · motor ${estado.opcoes?.motor?.versao || 'oficial'}`
+  $('#memFooterData').textContent = `Base ${base} · CBS/IBS pelo motor ${estado.opcoes?.motor?.versao || 'oficial'}`
 
   atualizarStatus()
   atualizarEstadoResultado()
@@ -1065,7 +1065,7 @@ async function carregarComparador() {
   } catch (erro) {
     if (seq !== estado.comparadorSeq) return
     alvo.innerHTML = `<div class="callout callout--erro"><div><strong>Não foi possível comparar.</strong><p>${esc(erro.message)}</p></div></div>`
-    $('#compInsight').textContent = 'O comparativo depende do motor oficial.'
+    $('#compInsight').textContent = 'O comparativo depende do motor de CBS/IBS.'
   }
 }
 
@@ -1217,14 +1217,14 @@ function renderizarMemoria() {
     dados.contexto.tipoOperacao === 'B2C'
       ? 'Operação B2C: o pagador é o consumidor final; o crédito é zero e o custo é o preço cheio.'
       : simples
-        ? `No Simples, ICMS e PIS/COFINS ficam no DAS e não geram crédito ao pagador.${ano === 2026 ? ' O CBS/IBS de 2026 é fase de teste e também não é creditado.' : ''}${estimado ? ' O crédito exibido é a faixa setorial estimada; informe as alíquotas do PGDAS para o cálculo real.' : ''}`
+        ? `No Simples, ICMS e PIS/COFINS ficam no DAS e não geram crédito ao pagador.${ano === 2026 ? ' O CBS/IBS de 2026 é fase de teste e também não é creditado.' : ''}${estimado ? ' O crédito exibido é a faixa setorial estimada; informe as alíquotas do PGDAS para o cálculo com as alíquotas informadas.' : ''}`
         : auto
           ? ano === 2026
             ? 'Autônomo/MEI: em 2026 não há crédito de CBS/IBS; a estimativa setorial aparece a partir de 2027.'
             : 'Autônomo/MEI: o crédito exibido é uma estimativa setorial, não o destaque cheio do regime regular.'
           : ano === 2026
             ? 'CBS e IBS de 2026 estão em fase de teste e não entram no crédito nem no custo líquido.'
-            : 'Cálculo apoiado na LC 214/2025; a apuração é do motor oficial, não desta interface.'
+            : 'Cálculo apoiado na LC 214/2025; a apuração de CBS/IBS é do motor oficial e o crédito segue premissas.'
 
   $('#memPremises').innerHTML = `
     <h2 class="prem-title" id="memPremTitle">Premissas</h2>
@@ -1238,10 +1238,10 @@ function renderizarMemoria() {
       <div class="premise-line"><dt>Pagadora</dt><dd>${esc(dados.contexto.regimePagadora.curto)}</dd></div>
     </dl>
     <div class="mem-alert"><span class="dot" aria-hidden="true"></span><p>${esc(alerta)}</p></div>
-    <p class="mem-base">Base ${esc(base)} · motor ${esc(estado.opcoes?.motor?.versao || 'oficial')} · LC 214/2025</p>`
+    <p class="mem-base">Base ${esc(base)} · CBS/IBS pelo motor ${esc(estado.opcoes?.motor?.versao || 'oficial')} · LC 214/2025</p>`
 
   $('#memFooter').textContent = `Cálculo pela LC 214/2025 · ${mes.dias} ${rotuloDias(dados.perfil.modoDias)} em ${mes.nome.toLowerCase()} de ${ano}`
-  $('#memFooterData').textContent = `Base ${base} · motor ${estado.opcoes?.motor?.versao || 'oficial'}`
+  $('#memFooterData').textContent = `Base ${base} · CBS/IBS pelo motor ${estado.opcoes?.motor?.versao || 'oficial'}`
 
   const chave = chaveMemoria()
   if (estado.simulacao && estado.memoriaChave === chave) {
@@ -1283,7 +1283,7 @@ async function carregarMemoria() {
 
   const seq = ++estado.memoriaSeq
   $('#memMotorMeta').textContent = 'consultando o motor…'
-  $('#memSteps').innerHTML = '<div class="loading-block">Buscando a memória oficial…</div>'
+  $('#memSteps').innerHTML = '<div class="loading-block">Buscando a memória do cálculo…</div>'
   $('#memJson').textContent = '—'
   $('#memMotorOrigem').textContent = '—'
 
@@ -1331,7 +1331,7 @@ function renderizarMotor() {
     .join('')
   $('#memJson').textContent = JSON.stringify(dados.motor.resposta, null, 2)
   $('#memMotorMeta').textContent = `HTTP ${dados.motor.status} · API ${dados.motor.versao || '—'} · base ${dados.motor.baseDados ?? '—'}`
-  $('#memMotorOrigem').textContent = `${dados.motor.nome ?? 'motor oficial'} · ${dados.entrada.rota} · ${dados.entrada.ano}`
+  $('#memMotorOrigem').textContent = `${dados.motor.nome ?? 'motor de CBS/IBS'} · ${dados.entrada.rota} · ${dados.entrada.ano}`
   if (dados.motor.versao && dados.motor.fonte === 'regime-regular') {
     estado.opcoes.motor.versao = dados.motor.versao
     atualizarMotor()

@@ -200,7 +200,7 @@ function atualizarPerfil() {
   $('#simplesWrap').hidden = !ehSimples
 
   $('#perfilHint').textContent = ehSimples
-    ? `${perfil.varianteHint} Informe as alíquotas do PGDAS abaixo para o cálculo real; sem elas, vale a faixa estimada.`
+    ? `${perfil.varianteHint} Informe as alíquotas do PGDAS abaixo para o cálculo pelo PGDAS; sem elas, vale a faixa estimada.`
     : perfil.varianteHint
 
   const ano = Number($('#ano')?.value ?? 2033)
@@ -260,7 +260,7 @@ function atualizarFonteSimples() {
     preenchidas === 2 && ano < anoInicio
       ? `estimativa em ${ano}`
       : preenchidas === 2
-        ? 'cálculo real'
+        ? 'cálculo pelo PGDAS'
         : preenchidas === 1
           ? 'preencha as duas'
           : 'estimativa'
@@ -541,7 +541,7 @@ function renderizarResultado(dados) {
     <div class="audit">
       <div class="audit__head">
         <h3>Memória de cálculo</h3>
-        <span class="tag">${esc(motor.nome ?? 'motor oficial')}</span>
+        <span class="tag">${esc(motor.nome ?? 'motor de CBS/IBS')}</span>
       </div>
       <dl class="steps">${passosHTML(dados)}</dl>
 
@@ -793,7 +793,7 @@ function renderizarComparacao(dados) {
           <tbody>${linhas}</tbody>
         </table>
       </div>
-      <p class="table-note">Crédito total = CBS/IBS do destaque + ICMS e PIS/COFINS quando o transportador os destaca no CT-e (só o regime regular). Simples/DAS: cálculo real pelo Motor do Simples quando as alíquotas do PGDAS são informadas; sem elas, faixa setorial estimada. Simples híbrido: só o CBS/IBS destacado no regime regular vira crédito — o ICMS fica no DAS.</p>
+      <p class="table-note">Crédito total = CBS/IBS do destaque + ICMS e PIS/COFINS quando o transportador os destaca no CT-e (só o regime regular). Simples/DAS: cálculo pelo PGDAS quando as alíquotas são informadas; sem elas, faixa setorial estimada. Simples híbrido: só o CBS/IBS destacado no regime regular vira crédito — o ICMS fica no DAS.</p>
       ${tabelaCaminhosComparador}
       ${observacoes.join('')}
     </div>`
@@ -901,7 +901,7 @@ function renderizarTimeline(dados) {
     <span class="chip">${esc(entrada.tipoOperacao)}</span>
     <span class="chip chip--year">${esc(entrada.rota)}</span>`
 
-  const partes = [dados.fonte.projecao ? 'projeção oficial do frete' : 'motor oficial ano a ano']
+  const partes = [dados.fonte.projecao ? 'projeção do motor de CBS/IBS' : 'motor de CBS/IBS ano a ano']
   if (dados.fonte.motorSimples) partes.push('motor do Simples')
   if (dados.fonte.versaoBaseDados) partes.push(`base ${dados.fonte.versaoBaseDados}`)
   $('#timelineFonte').textContent = partes.join(' · ')
@@ -1667,7 +1667,7 @@ function renderizarHorizonte(dados) {
   const tabelaCaminhosHTML = tabelaCaminhos(dados)
 
   const fonte = [
-    'projeção oficial do frete',
+    'projeção do motor de CBS/IBS',
     dados.fonte?.versaoBaseDados ? `base ${dados.fonte.versaoBaseDados}` : null,
   ]
     .filter(Boolean)
