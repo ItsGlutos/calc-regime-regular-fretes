@@ -53,6 +53,31 @@
       "h": 844,
       "title": "Calculadora — mobile",
       "is_interactive": true
+    },
+    "Correcoes-Calculadora.dc.html": {
+      "x": 0,
+      "y": 2700,
+      "w": 1440,
+      "h": 1040,
+      "title": "Correções — Calculadora",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Correcoes-Mobile.dc.html": {
+      "x": 1560,
+      "y": 2700,
+      "w": 390,
+      "h": 844,
+      "title": "Correções — Calculadora mobile",
+      "is_interactive": true
+    },
+    "Correcoes-Horizonte.dc.html": {
+      "x": 2070,
+      "y": 2700,
+      "w": 390,
+      "h": 844,
+      "title": "Correções — Horizonte mobile",
+      "is_interactive": true
     }
   },
   "order": [
@@ -60,7 +85,10 @@
     "Horizonte.dc.html",
     "Comparador.dc.html",
     "Memoria.dc.html",
-    "Mobile.dc.html"
+    "Mobile.dc.html",
+    "Correcoes-Calculadora.dc.html",
+    "Correcoes-Mobile.dc.html",
+    "Correcoes-Horizonte.dc.html"
   ],
   "notes": {
     "titulo": {
@@ -69,6 +97,20 @@
       "text": "Frete Líquido — nova interface",
       "kind": "title1",
       "maxW": 3510
+    },
+    "correcoes": {
+      "x": 0,
+      "y": 2340,
+      "text": "Correções propostas — mesma identidade, mais simples",
+      "kind": "title1",
+      "maxW": 2460
+    },
+    "mudancas": {
+      "x": 2520,
+      "y": 2700,
+      "w": 940,
+      "text": "O que muda\n\n1. Piso funcional de 11 px; corpo 12–14 px; eixos e rótulos legíveis.\n2. Formulário antes do gráfico no celular; CTA visível na primeira tela.\n3. Uma Competência em vez de mês + ano; “Base de dias” no lugar de “Dias”.\n4. CTA antes de Premissas; “Salvar” no cabeçalho do cenário.\n5. Horizonte mobile em quatro linhas de marco, sem tabela de 620 px.\n6. Sem kicker acima do h1 e sem faixa lateral no item ativo.\n\nO que não muda: paleta, Sora/Plex/Mono, hairlines, barras e o recorte por regime.",
+      "size": "m"
     }
   },
   "designSystems": []

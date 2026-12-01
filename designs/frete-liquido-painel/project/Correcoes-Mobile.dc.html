@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Correções — Calculadora mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./correcoes.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B11}
+.chev{color:#8A97A9}
+</style>
+</helmet>
+<div class="fl-root m-root" style="--accent: {{accent}}; min-height: 844px;">
+  <header class="m-header">
+    <a class="brand m-brand" href="#">Frete Líquido<span class="brand-dot">.</span></a>
+    <span class="m-date">nov 2026</span>
+  </header>
+
+  <nav class="m-tabs" aria-label="Páginas">
+    <a class="m-tab is-active" href="#" aria-current="page">Calculadora</a>
+    <a class="m-tab" href="#">Horizonte</a>
+    <a class="m-tab" href="#">Comparador</a>
+    <a class="m-tab" href="#">Memória</a>
+  </nav>
+
+  <main class="m-content">
+    <section>
+      <h1 class="h1 m-h1">Custo líquido do mês</h1>
+      <p class="sub m-sub">Informe a diária e veja o líquido do mês.</p>
+    </section>
+
+    <section class="m-hero">
+      <p class="hero-label">Custo líquido · novembro de 2026</p>
+      <div class="hero-value m-value"><span class="cur">R$</span><span class="int">55.693</span><span class="dec">,75</span></div>
+      <p class="m-meta">19 dias úteis · <b>R$ 3.500,00</b>/dia · SP → BA</p>
+      <div class="comp-bar m-comp" aria-hidden="true"><div class="comp-net" style="width:83.75%"></div><div class="comp-credit" style="width:16.25%"></div></div>
+      <p class="m-rate">16,25% de crédito · R$ 10.806,25</p>
+    </section>
+
+    <p class="m-insight">A cada R$ 100 de frete, <b>R$ 16,25</b> voltam como crédito. O líquido fica em <b>R$ 83,75</b>.</p>
+
+    <form class="m-form" aria-labelledby="m-form-title">
+      <div class="m-form-head">
+        <h2 class="m-form-title" id="m-form-title">Cenário</h2>
+        <div class="form-head-actions"><span class="form-hint">salvo</span><button class="text-action" type="button">Salvar</button></div>
+      </div>
+
+      <div class="field-row field-row--diaria">
+        <div class="field">
+          <label for="m-diaria">Diária</label>
+          <div class="input"><span class="prefix" aria-hidden="true">R$</span><input id="m-diaria" type="text" inputmode="decimal" value="3.500,00" autocomplete="off"></div>
+        </div>
+        <div class="field">
+          <label for="m-base">Base de dias</label>
+          <div class="select-wrap">
+            <select id="m-base" class="select"><option selected>Dias úteis · 19</option><option>Dias corridos · 30</option><option>Dias fixos</option></select>
+            <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="m-comp">Competência</label>
+        <div class="select-wrap">
+          <select id="m-comp" class="select"><option selected>Novembro de 2026</option><option>Dezembro de 2026</option><option>Janeiro de 2027</option></select>
+          <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="m-regime">Regime do transportador</label>
+        <div class="select-wrap">
+          <select id="m-regime" class="select"><option selected>Regime regular · crédito integral</option><option>Simples · DAS</option><option>Simples híbrido</option><option>Autônomo / MEI</option></select>
+          <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label" id="m-operacao-label">Operação</span>
+        <div class="seg" role="group" aria-labelledby="m-operacao-label">
+          <label><input type="radio" name="m-operacao" checked><span>B2B</span></label>
+          <label><input type="radio" name="m-operacao"><span>B2C</span></label>
+        </div>
+      </div>
+
+      <button class="cta" type="button">Calcular custo líquido</button>
+
+      <details class="prem">
+        <summary><span>Rota e premissas<em>SP → BA · Carreta</em></span><span class="plus" aria-hidden="true">+</span></summary>
+        <div class="prem-body">
+          <div class="field-row">
+            <div class="field">
+              <label for="m-origem">Origem</label>
+              <div class="select-wrap">
+                <select id="m-origem" class="select"><option selected>SP — São Paulo</option><option>PR — Paraná</option><option>MG — Minas Gerais</option></select>
+                <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <label for="m-destino">Destino</label>
+              <div class="select-wrap">
+                <select id="m-destino" class="select"><option selected>BA — Bahia</option><option>PE — Pernambuco</option><option>SC — Santa Catarina</option></select>
+                <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="m-pagadora">Regime da pagadora</label>
+            <div class="select-wrap">
+              <select id="m-pagadora" class="select"><option selected>Não cumulativo</option><option>Lucro Real</option><option>Lucro Presumido</option><option>Simples</option></select>
+              <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label for="m-veiculo">Veículo</label>
+            <div class="select-wrap">
+              <select id="m-veiculo" class="select"><option selected>Carreta</option><option>Toco</option><option>Truck</option></select>
+              <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+          <div class="field">
+            <label for="m-nome">Nome do cenário</label>
+            <div class="input"><input id="m-nome" type="text" value="Carreta dedicada · SP → BA" autocomplete="off"></div>
+          </div>
+          <div class="form-actions">
+            <button class="text-action" type="button">Novo</button>
+            <button class="text-action" type="button">Excluir</button>
+          </div>
+        </div>
+      </details>
+
+      <p class="form-note">LC 214/2025 · motor 1.7.2 · base V0073</p>
+    </form>
+
+    <section class="m-chart-block" aria-labelledby="m-chart-title">
+      <div class="m-chart-head">
+        <h2 class="m-chart-title" id="m-chart-title">Bruto e líquido, mês a mês</h2>
+        <span class="m-chart-note">2026</span>
+      </div>
+      <div class="m-chart" role="img" aria-label="Gráfico de barras do frete bruto e líquido em 2026. Novembro: bruto de 66.500 reais, líquido de 55.693,75 reais.">
+        <div class="m-axis" aria-hidden="true"><span>80k</span><span>40k</span><span>0</span></div>
+        <div class="m-plot" aria-hidden="true">
+          <div class="m-bar"><div class="m-bar-track" style="height:136px"><div class="m-bar-fill" style="height:114px"></div></div><span class="m-bar-label">jan</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:129px"><div class="m-bar-fill" style="height:108px"></div></div><span class="m-bar-label">fev</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:142px"><div class="m-bar-fill" style="height:119px"></div></div><span class="m-bar-label">mar</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:136px"><div class="m-bar-fill" style="height:114px"></div></div><span class="m-bar-label">abr</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:129px"><div class="m-bar-fill" style="height:108px"></div></div><span class="m-bar-label">mai</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:136px"><div class="m-bar-fill" style="height:114px"></div></div><span class="m-bar-label">jun</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:149px"><div class="m-bar-fill" style="height:125px"></div></div><span class="m-bar-label">jul</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:136px"><div class="m-bar-fill" style="height:114px"></div></div><span class="m-bar-label">ago</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:142px"><div class="m-bar-fill" style="height:119px"></div></div><span class="m-bar-label">set</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:142px"><div class="m-bar-fill" style="height:119px"></div></div><span class="m-bar-label">out</span></div>
+          <div class="m-bar is-current"><div class="m-bar-track" style="height:122px"><div class="m-bar-fill" style="height:102px"></div></div><span class="m-bar-label">nov</span></div>
+          <div class="m-bar"><div class="m-bar-track" style="height:136px"><div class="m-bar-fill" style="height:114px"></div></div><span class="m-bar-label">dez</span></div>
+        </div>
+      </div>
+      <p class="m-legend">barra = bruto · preenchimento = líquido · vazio = crédito</p>
+    </section>
+
+    <p class="m-footer">LC 214/2025 · motor oficial · base V0073 · atualizado em 27 de nov. de 2026</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF6A2C"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF6A2C' };
+  }
+}
+</script>
+</body>
+</html>

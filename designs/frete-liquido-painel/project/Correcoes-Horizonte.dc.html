@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Correções — Horizonte mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./correcoes.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#070B11}
+</style>
+</helmet>
+<div class="fl-root m-root" style="--accent: {{accent}}; min-height: 844px;">
+  <header class="m-header">
+    <a class="brand m-brand" href="#">Frete Líquido<span class="brand-dot">.</span></a>
+    <span class="m-date">nov 2026</span>
+  </header>
+
+  <nav class="m-tabs" aria-label="Páginas">
+    <a class="m-tab" href="#">Calculadora</a>
+    <a class="m-tab is-active" href="#" aria-current="page">Horizonte</a>
+    <a class="m-tab" href="#">Comparador</a>
+    <a class="m-tab" href="#">Memória</a>
+  </nav>
+
+  <main class="m-content">
+    <section>
+      <h1 class="h1 m-h1">O crédito muda de patamar</h1>
+      <p class="sub m-sub">Quatro marcos da reforma e o efeito no caixa.</p>
+    </section>
+
+    <section class="m-h-hero">
+      <p class="m-h-kicker">Crédito efetivo em 2033</p>
+      <div class="hero-value m-value m-h-value"><span class="int">27,00</span><span class="dec">%</span></div>
+      <p class="m-h-delta">+10,75 p.p. até o regime pleno</p>
+      <p class="m-h-note">O crédito cresce a cada marco. O custo líquido depende de como o frete acompanha essa transição.</p>
+    </section>
+
+    <section class="marco-section" aria-labelledby="marco-title">
+      <div class="marco-head">
+        <h2 class="marco-title" id="marco-title">Crédito e caixa por marco</h2>
+        <p class="marco-note">por R$ 100 mil</p>
+      </div>
+
+      <div class="marco-list">
+        <article class="marco-row is-start">
+          <div class="marco-top"><span class="marco-year">2026</span><span class="marco-val">16,25%</span></div>
+          <div class="marco-track" aria-hidden="true"><div class="marco-fill" style="width:54.17%"></div></div>
+          <div class="marco-meta"><span>Líquido <b>R$ 83.750</b></span><span class="delta">referência</span></div>
+        </article>
+
+        <article class="marco-row">
+          <div class="marco-top"><span class="marco-year">2027</span><span class="marco-val">15,50%</span></div>
+          <div class="marco-track" aria-hidden="true"><div class="marco-fill" style="width:51.67%"></div></div>
+          <div class="marco-meta"><span>Líquido <b>R$ 84.500</b></span><span class="delta">+ R$ 750</span></div>
+        </article>
+
+        <article class="marco-row">
+          <div class="marco-top"><span class="marco-year">2029</span><span class="marco-val">16,65%</span></div>
+          <div class="marco-track" aria-hidden="true"><div class="marco-fill" style="width:55.50%"></div></div>
+          <div class="marco-meta"><span>Líquido <b>R$ 83.350</b></span><span class="delta">− R$ 400</span></div>
+        </article>
+
+        <article class="marco-row is-final">
+          <div class="marco-top"><span class="marco-year">2033</span><span class="marco-val">27,00%</span></div>
+          <div class="marco-track" aria-hidden="true"><div class="marco-fill" style="width:90%"></div></div>
+          <div class="marco-meta"><span>Líquido <b>R$ 73.000</b></span><span class="delta">− R$ 10.750</span></div>
+        </article>
+      </div>
+
+      <p class="marco-legend">barra = crédito efetivo · valores por R$ 100 mil de frete · variação vs. 2026</p>
+    </section>
+
+    <p class="marco-insight">O custo líquido <b>cai R$ 10.750</b> a cada R$ 100 mil de frete entre 2026 e 2033 — mas o custo absoluto só melhora se o valor do frete não subir na mesma proporção.</p>
+
+    <p class="marco-footer">LC 214/2025 · valores anuais cheios · base V0073 · atualizado em 27 de nov. de 2026</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF6A2C"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF6A2C' };
+  }
+}
+</script>
+</body>
+</html>

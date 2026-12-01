@@ -90,17 +90,23 @@ CT-e como crédito apropriável e o custo líquido (frete − crédito), com a m
 ### App web: Frete Líquido (custo líquido do pagador)
 
 Interface web local, sem build step, para quem **paga** o frete acompanhar o custo líquido ao longo da
-reforma. A interface principal foi redesenhada em **quatro páginas**:
+reforma. A interface foi reorganizada em **quatro páginas**:
 
-- **Calculadora** — perfil do transportador (diária, competência, dias faturáveis, regime, operação e rota),
-  crédito do mês, custo líquido, composição do crédito e gráfico bruto × líquido dos 12 meses;
-- **Horizonte** — crédito efetivo por marco (2026, 2027, 2029 e 2033), líquido por R$ 100 mil e variação
-  contra 2026;
-- **Comparador** — os três regimes no mesmo trecho e ano, ranking por custo líquido, barra bruto/líquido e a
+- **Norte** — a página inicial responde "o que muda no meu frete contra hoje": o delta de custo do ano
+  escolhido contra o baseline de 2026, os cartões de custo, caixa e crédito, a recomendação com prazo
+  ("pague até", "renegocie", "provisione caixa") e o preço-teto. Cada número traz um selo de certeza —
+  **Lei**, **Referência** ou **Premissa** — e um bloco lista a fonte do custo, crédito, retenções, split e
+  preço-teto;
+- **Horizonte** — o crédito efetivo em quatro marcos (2026, 2027, 2029 e 2033), o líquido por R$ 100 mil, a
+  variação contra 2026 e a série de 2026 a 2033 com ΔCusto, ΔCaixa, ΔCrédito e preço-teto;
+- **Comparador** — três transportadoras no mesmo trecho, ranking por custo líquido, barra bruto/líquido e a
   leitura de por que a diária mais barata pode custar mais depois do crédito;
 - **Memória** — recibo do mês, premissas, memória do motor e resposta bruta; exportação do cenário em JSON;
-- **perfis salvos** — carregar, salvar, atualizar e excluir cenários; a diária vira faturamento mensal pelo
-  calendário de dias úteis, com os mesmos motores oficiais.
+- **cenários salvos** — carregar, salvar, atualizar e excluir cenários; a diária vira faturamento mensal pelo
+  calendário de dias úteis, com os mesmos motores oficiais;
+- **premissas** — diária, base de dias, competência, regime do transportador, tipo de transportador
+  (TDE/TAC/Simples/MEI), operação B2B/B2C, rota, regime da pagadora, proporção de operações tributadas e
+  alíquotas do PGDAS.
 
 O **Simples/DAS** usa as alíquotas efetivas do PGDAS quando informadas (motor do Simples, CT-e `tpDoc 57`,
 `CRT 1`, atividade `05`); sem elas, vale a faixa setorial estimada. O **Simples híbrido** credita só o CBS/IBS
@@ -110,11 +116,19 @@ de 2027, CBS/IBS. Em B2C o crédito é zero.
 A interface anterior (página única, linha do tempo 2025–2033, horizonte do pagador e edição completa dos
 perfis) está preservada em `/legado/index.html`.
 
+A interface atual recebeu a auditoria do Impeccable em 27/11/2026: piso funcional de 11 px, alvos de toque
+de 44 px, formulário antes do gráfico no celular e Horizonte mobile em quatro linhas de marco. O detector
+fechou aquela rodada em 0 avisos; o histórico e as decisões estão em [DESIGN.md](DESIGN.md) e
+[docs/auditoria-design.md](docs/auditoria-design.md).
+
+O fechamento da rodada do norte (30/11/2026), com os achados de produto e as pendências, está em
+[docs/auditoria-produto/2026-11-30-relatorio.md](docs/auditoria-produto/2026-11-30-relatorio.md).
+
 Cada simulação chama o motor do regime escolhido: `POST /api/calculadora/regime-geral` (8080) ou
 `POST /api/calculadora/observabilidade/simples-nacional/nao-assistido` (8082). A carga e os percentuais de
-ICMS/PIS/COFINS vêm da projeção oficial do frete (`POST /api/calculadora/frete/projecao`, 8080) — o app não
-recria o cronograma. Nenhuma alíquota de CBS/IBS é recalculada na aplicação: o destaque do motor é o teto do
-crédito; apenas o Simples/DAS sem PGDAS e o autônomo/MEI usam faixa estimada.
+ICMS/PIS/COFINS vêm da projeção do frete do motor de CBS/IBS (`POST /api/calculadora/frete/projecao`, 8080) —
+o app não recria o cronograma. Nenhuma alíquota de CBS/IBS é recalculada na aplicação: o destaque do motor é
+o teto do crédito; apenas o Simples/DAS sem PGDAS e o autônomo/MEI usam faixa estimada.
 
 ```powershell
 .\mvnw.cmd -DskipTests package
@@ -125,17 +139,22 @@ crédito; apenas o Simples/DAS sem PGDAS e o autônomo/MEI usam faixa estimada.
 Interface local: `http://127.0.0.1:5180` · site do projeto:
 <https://itsglutos.github.io/calc-regime-regular-fretes/>
 
-Detalhes e API em [app/README.md](app/README.md) · arquitetura em [ARCHITECTURE.md](ARCHITECTURE.md).
+Detalhes e API em [app/README.md](app/README.md) · arquitetura em [ARCHITECTURE.md](ARCHITECTURE.md) · sistema visual em [DESIGN.md](DESIGN.md) · auditoria e correções propostas em [docs/auditoria-design.md](docs/auditoria-design.md).
 
-As imagens abaixo são da interface anterior, preservada em `/legado/index.html`.
+Capturas da interface atual (novembro/2027 no Norte; 1440 px no desktop e 390 px no celular):
 
-![Frete Líquido](app/docs/web-desktop.png)
+![Norte: diferença vs. hoje](app/docs/capturas/norte-desktop.png)
 
-![Antes e depois da reforma](app/docs/web-reforma.png)
+No **Norte**, novembro/2027 contra a baseline de 2026: custo de R$ 55.693,75 para R$ 56.192,50 (+R$ 498,75/mês),
+crédito de 15,50% e recomendação de renegociar até R$ 65.909,76 (R$ 3.468,93/dia) até 31/12/2026.
 
-![Hoje e amanhã](app/docs/web-horizonte.png)
+![Norte no celular](app/docs/capturas/norte-mobile.png)
 
-![Perfis de transportadores](app/docs/web-perfis.png)
+![Horizonte: o crédito muda de patamar](app/docs/capturas/horizonte-desktop.png)
+
+![Comparador de transportadoras](app/docs/capturas/comparador-desktop.png)
+
+![Memória de cálculo](app/docs/capturas/memoria-desktop.png)
 
 ### App desktop: Frete Líquido (instalável, .NET + Avalonia)
 
