@@ -553,6 +553,9 @@ export function calcularPerfil({
   }
 
   const calendario = calendarioDoAno(anoReferencia, perfil.modoDias, perfil.diasFixo)
+  // O baseline do norte é sempre 2026. Expor o calendário do ano-base evita que
+  // a tela use os dias do ano do cenário como se fossem os de "hoje" (AUD-025).
+  const calendarioBase = calendarioDoAno(2026, perfil.modoDias, perfil.diasFixo)
   const { credito: creditoRef, linha: linhaRef } = creditoDe(anoReferencia)
   const percentualCredito = creditoRef.percentual
 
@@ -702,6 +705,7 @@ export function calcularPerfil({
       mesAtual: Number(mesAtual),
     },
     calendario,
+    base: { ano: 2026, calendario: calendarioBase },
     meses,
     totais,
     anos,

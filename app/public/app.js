@@ -282,6 +282,12 @@ function preencherSelects() {
     .map((regime) => `<option value="${esc(regime.id)}">${esc(regime.rotulo)}</option>`)
     .join('')
 
+  // Tipos de transportador (AUD-012): a lista real é montada por perfil em
+  // atualizarTipoTransportador(); aqui deixamos o select preenchido no primeiro paint.
+  $('#tipoTransportador').innerHTML = (opcoes.tiposTransportador ?? [])
+    .map((tipo) => `<option value="${esc(tipo.id)}">${esc(tipo.rotulo)}</option>`)
+    .join('')
+
   $('#tipoVeiculo').innerHTML = [
     '<option value="">Não informado</option>',
     ...(opcoes.tiposVeiculo ?? []).map(
@@ -336,6 +342,12 @@ async function carregarPerfilSalvo(id, { calcular: deveCalcular = true } = {}) {
   })
 
   atualizarCampos()
+  if (perfil.tipoTransportador) {
+    const existe = Array.from($('#tipoTransportador').options).some(
+      (opcao) => opcao.value === perfil.tipoTransportador,
+    )
+    if (existe) $('#tipoTransportador').value = perfil.tipoTransportador
+  }
   atualizarStatus()
   gravarPreferencia('perfil', perfil.id)
 
@@ -367,6 +379,7 @@ function preencherPadrao() {
     radio.checked = radio.value === 'B2B'
   })
   atualizarCampos()
+  $('#tipoTransportador').value = 'TDE'
   atualizarStatus()
   estado.resultadoDesatualizado = true
   atualizarEstadoResultado()
@@ -392,6 +405,7 @@ function novoCenario() {
     radio.checked = radio.value === 'B2B'
   })
   atualizarCampos()
+  $('#tipoTransportador').value = 'TDE'
   atualizarStatus()
   estado.resultadoDesatualizado = true
   atualizarEstadoResultado()
@@ -412,6 +426,7 @@ function lerFormulario() {
     ufOrigem: $('#ufOrigem').value,
     ufDestino: $('#ufDestino').value,
     perfil: regime,
+    tipoTransportador: $('#tipoTransportador').value || null,
     tipoVeiculo: valorOuNulo($('#tipoVeiculo').value),
     modoDias: $('#modoDias').value,
     diasFixo: Number($('#diasFixo').value) || 22,
@@ -450,9 +465,33 @@ function validarEntrada(entrada) {
   return true
 }
 
+function atualizarTipoTransportador(regimeId) {
+  const perfil = (estado.opcoes?.perfis ?? []).find((item) => item.id === regimeId)
+  const permitidos = perfil?.tiposTransportador ?? []
+  const rotulos = new Map((estado.opcoes?.tiposTransportador ?? []).map((tipo) => [tipo.id, tipo.rotulo]))
+  const seletor = $('#tipoTransportador')
+  if (!seletor) return
+  const atual = seletor.value
+  seletor.innerHTML = permitidos
+    .map((id) => `<option value="${esc(id)}">${esc(rotulos.get(id) ?? id)}</option>`)
+    .join('')
+  // Mantém a escolha do usuário quando ela é válida no novo perfil; senão usa o
+  // padrão do perfil (TDE, SIMPLES, TAC...).
+  const padrao = perfil?.tipoTransportadorPadrao ?? permitidos[0] ?? ''
+  seletor.value = permitidos.includes(atual) ? atual : padrao
+  const hint = $('#tipoTransportadorHint')
+  if (hint) {
+    hint.textContent =
+      regimeId === 'AUTONOMO_MEI'
+        ? 'Autônomo/MEI: TAC retém INSS e SEST/SENAT; MEI é PJ e só sofre IRRF de 1,2%.'
+        : 'TAC é autônomo (PF); TDE, Simples e MEI são empresas (PJ). Muda a retenção na fonte.'
+  }
+}
+
 function atualizarCampos() {
   const modo = $('#modoDias').value
   const regime = $('#regime').value
+  atualizarTipoTransportador(regime)
   $('#diasFixoWrap').hidden = modo !== 'FIXO'
   $('#simplesCampos').hidden = regime !== 'SIMPLES_DAS'
 
@@ -677,15 +716,22 @@ async function carregarNorte(entrada, detalhe) {
   )
   const mesRef =
     detalhe.meses.find((item) => item.mes === detalhe.contexto.mesReferencia) ?? detalhe.meses[0]
+  // O baseline é 2026 e não pode herdar os dias do ano do cenário (AUD-025):
+  // novembro/2026 tem 19 dias úteis; novembro/2027 tem 20.
+  const mesBase =
+    detalhe.base?.calendario?.meses?.find(
+      (item) => item.mes === detalhe.contexto.mesReferencia,
+    ) ?? null
   return enviarJSON('/api/norte', {
     baseline: {
       ano: anoBase,
       mes: detalhe.contexto.mesReferencia,
-      dias: mesRef?.dias ?? 22,
+      dias: mesBase?.dias ?? mesRef?.dias ?? 22,
       diaria: detalhe.perfil.diaria,
       ufOrigem: entrada.perfil.ufOrigem,
       ufDestino: entrada.perfil.ufDestino,
       perfil: entrada.perfil.perfil,
+      tipoTransportador: entrada.perfil.tipoTransportador ?? undefined,
       regimePagadora: entrada.regimePagadora,
       tipoOperacao: entrada.tipoOperacao,
       dasTotal: entrada.perfil.dasTotal,
@@ -726,7 +772,7 @@ function renderizarCalculadora() {
   $('#heroMeta').innerHTML = linhaNorte
     ? `<span>Hoje <b>${brl(norte.baseline.custoLiq)}</b></span>` +
       `<span>Cenário <b>${brl(linhaNorte.custoLiq)}</b></span>` +
-      `<span>${mes.dias} ${rotuloDias(dados.perfil.modoDias)}</span>`
+      `<span>${linhaNorte.dias} ${rotuloDias(dados.perfil.modoDias)}</span>`
     : `<span><b>${mes.dias} ${rotuloDias(dados.perfil.modoDias)}</b></span>` +
       `<span><b>${brl(dados.perfil.diaria)}</b> por dia</span>` +
       `<span>${esc(rota)}</span>`
@@ -750,20 +796,34 @@ function renderizarCalculadora() {
       : `Até ${dataBr(recomendacao.data)}: ${recomendacao.texto}`
     : 'Mantenha o contrato e reavalie no próximo marco.'
 
-  const liquidoPct = mes.bruto > 0 ? (mes.liquido / mes.bruto) * 100 : 0
-  const creditoPct = mes.bruto > 0 ? (mes.credito / mes.bruto) * 100 : 0
-  $('#compBruto').textContent = `Bruto ${brl(mes.bruto)}`
-  $('#compCredito').textContent = `Crédito ${pct(mes.percentualCredito)}`
+  // O cartão de composição acompanha o mesmo serviço do delta (dias
+  // normalizados). Sem isso, em 2027 ele mostraria 70.000 (20 dias) ao lado de
+  // um cenário de 66.500 (19 dias) — AUD-025.
+  const brutoComp = linhaNorte?.bruto ?? mes.bruto
+  const creditoComp = linhaNorte?.creditoAproveitavel ?? mes.credito
+  const custoComp = linhaNorte?.custoLiq ?? mes.liquido
+  const percentualComp = linhaNorte?.creditoPct ?? mes.percentualCredito
+  const liquidoPct = brutoComp > 0 ? (custoComp / brutoComp) * 100 : 0
+  const creditoPct = brutoComp > 0 ? (creditoComp / brutoComp) * 100 : 0
+  $('#compBruto').textContent = `Bruto ${brl(brutoComp)}`
+  $('#compCredito').textContent = `Crédito ${pct(percentualComp)}`
   $('#compNet').style.width = `${Math.max(0, Math.min(100, liquidoPct))}%`
   $('#compCredit').style.width = `${Math.max(0, Math.min(100, creditoPct))}%`
 
-  const composicao = mes.composicao ?? { icms: 0, pisCofins: 0, cbsIbs: 0 }
-  const taxaDeCredito = (valor) => (mes.bruto > 0 ? (valor / mes.bruto) * 100 : 0)
+  const detalheComp = linhaNorte?.detalheCredito
+  const composicao = detalheComp
+    ? {
+        icms: detalheComp.icms?.aproveitavel ?? 0,
+        pisCofins: detalheComp.pisCofins?.aproveitavel ?? 0,
+        cbsIbs: detalheComp.cbsIbs?.aproveitavel ?? 0,
+      }
+    : (mes.composicao ?? { icms: 0, pisCofins: 0, cbsIbs: 0 })
+  const taxaDeCredito = (valor) => (brutoComp > 0 ? (valor / brutoComp) * 100 : 0)
   $('#breakdown').innerHTML = `
     <div><dt>ICMS${composicao.icms > 0 ? ` · ${pct(taxaDeCredito(composicao.icms))}` : ''}</dt><dd>${brl(composicao.icms)}</dd></div>
     <div><dt>PIS/COFINS${composicao.pisCofins > 0 ? ` · ${pct(taxaDeCredito(composicao.pisCofins))}` : ''}</dt><dd>${brl(composicao.pisCofins)}</dd></div>
     <div><dt>CBS/IBS${composicao.cbsIbs > 0 ? ` · ${pct(taxaDeCredito(composicao.cbsIbs))}` : ''}</dt><dd>${brl(composicao.cbsIbs)}</dd></div>
-    <div class="total"><dt>Crédito</dt><dd>${brl(mes.credito)}</dd></div>`
+    <div class="total"><dt>Crédito</dt><dd>${brl(creditoComp)}</dd></div>`
 
   const maxBruto = Math.max(...dados.meses.map((item) => item.bruto), 1)
   const escala = maxBruto
@@ -798,13 +858,19 @@ function renderizarCalculadora() {
         ? 'Operação B2C: o pagador é o consumidor final e não aproveita crédito.'
         : 'Neste cenário não há crédito: o líquido é o frete bruto.'
   $('#chartInsight').innerHTML = insight
-  $('#heroInsight').innerHTML = !linhaNorte
-    ? 'Não foi possível calcular a diferença; o motor de CBS/IBS não respondeu.'
-    : delta.custo > 0.005
-      ? `Você paga <b>${brl(delta.custo)}</b> a mais por mês; veja a recomendação.`
-      : delta.custo < -0.005
-        ? `Você paga <b>${brl(Math.abs(delta.custo))}</b> a menos por mês; veja se o ganho é seu ou do transportador.`
-        : 'Sem diferença contra hoje neste ano.'
+  const avisoCalendario =
+    linhaNorte && linhaNorte.diasCalendarioMes !== linhaNorte.dias
+      ? ` ${mes.nome} de ${ano} tem ${linhaNorte.diasCalendarioMes} dias úteis; o cenário usa ` +
+        `${linhaNorte.dias} para comparar o mesmo serviço.`
+      : ''
+  $('#heroInsight').innerHTML =
+    (!linhaNorte
+      ? 'Não foi possível calcular a diferença; o motor de CBS/IBS não respondeu.'
+      : delta.custo > 0.005
+        ? `Você paga <b>${brl(delta.custo)}</b> a mais por mês; veja a recomendação.`
+        : delta.custo < -0.005
+          ? `Você paga <b>${brl(Math.abs(delta.custo))}</b> a menos por mês; veja se o ganho é seu ou do transportador.`
+          : 'Sem diferença contra hoje neste ano.') + avisoCalendario
 
   $('#premResumo').textContent = `${regime} · ${operacao} · ${rota}`
   $('#formNote').textContent = `LC 214/2025 · CBS/IBS pelo motor ${estado.opcoes?.motor?.versao || 'oficial'} · base ${base}`

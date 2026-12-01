@@ -590,7 +590,10 @@ export function avaliarCredito({
   }
 
   const custoLiquido = arredondar(bruto - credito)
-  const creditoPerdido = Number(ano) === 2026 ? 0 : arredondar(teto - credito)
+  // O destaque do documento que não vira crédito. Em 2026 isso inclui o
+  // CBS/IBS de 1% da fase de teste, compensado pelo transportador (AUD-004):
+  // ele aparece no CT-e, mas não é crédito de ninguém.
+  const creditoPerdido = arredondar(teto - credito)
 
   return {
     credito,

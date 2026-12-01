@@ -62,6 +62,8 @@ test('aceite 2026: 66.500,00 → crédito 10.806,25 → custo 55.693,75 → líq
   perto(b.creditoPotencial, 10806.25)
   perto(b.creditoAproveitavel, 10806.25)
   perto(b.creditoPct, 16.25)
+  // AUD-004: o 1% de teste aparece no CT-e e não vira crédito.
+  perto(b.creditoNaoAproveitado, 665)
   perto(b.custoLiq, 55693.75)
   perto(b.desembolso, 66500)
   perto(b.retencoes.irrf, 798)
@@ -121,7 +123,8 @@ test('Lucro Presumido credita só ICMS em 2026: 4.655,00', () => {
   perto(b.creditoAproveitavel, 4655)
   perto(b.creditoPct, 7)
   perto(b.custoLiq, 61845)
-  perto(b.creditoNaoAproveitado, 6151.25)
+  // 6.151,25 de PIS/COFINS não creditado + 665,00 do 1% de teste (AUD-004).
+  perto(b.creditoNaoAproveitado, 6816.25)
 })
 
 test('2027 e 2033: a carga efetiva acompanha a tabela e o crédito integral', () => {
@@ -175,6 +178,43 @@ test('o perfil AUTONOMO_MEI deriva TAC e avisa que MEI é PJ', () => {
   const normalizado = normalizarBaseline({ diaria: 3500, perfil: 'AUTONOMO_MEI', mes: 11 })
   assert.equal(normalizado.tipoTransportador, 'TAC')
   assert.ok(normalizado.avisos.some((aviso) => aviso.includes('MEI é PJ')))
+})
+
+test('AUD-012: MEI escolhido no perfil Autônomo/MEI retém só IRRF; TAC retém INSS e SEST', () => {
+  const mei = calcularBaseline({
+    baseline: normalizarBaseline({
+      ano: 2026,
+      mes: 11,
+      dias: 19,
+      diaria: 3500,
+      perfil: 'AUTONOMO_MEI',
+      tipoTransportador: 'MEI',
+      regimePagadora: 'NAO_CUMULATIVO',
+    }),
+    taxas: taxasDeTeste(),
+  })
+  perto(mei.bruto, 66500)
+  perto(mei.retencoes.irrf, 798)
+  perto(mei.retencoes.inss, 0)
+  perto(mei.retencoes.sestSenat, 0)
+  perto(mei.retencoes.total, 798)
+
+  const tac = calcularBaseline({
+    baseline: normalizarBaseline({
+      ano: 2026,
+      mes: 11,
+      dias: 19,
+      diaria: 3500,
+      perfil: 'AUTONOMO_MEI',
+      tipoTransportador: 'TAC',
+      regimePagadora: 'NAO_CUMULATIVO',
+    }),
+    taxas: taxasDeTeste(),
+  })
+  perto(tac.retencoes.irrf, 932.75)
+  perto(tac.retencoes.inss, 1463)
+  perto(tac.retencoes.sestSenat, 332.5)
+  perto(tac.retencoes.total, 2728.25)
 })
 
 test('os defaults do baseline seguem o contrato', () => {
@@ -323,7 +363,8 @@ test('proporção tributada de 50% limita o crédito sem mexer no potencial', ()
   const linha = linhaDe(norte({ proporcaoTributada: 50 }), 2026)
   perto(linha.creditoPotencial, 10806.25)
   perto(linha.creditoAproveitavel, 5403.13)
-  perto(linha.creditoNaoAproveitado, 5403.12)
+  // Metade do ICMS/PIS/COFINS (5.403,12) + o 1% de teste (665,00) — AUD-004.
+  perto(linha.creditoNaoAproveitado, 6068.12)
   perto(linha.custoLiq, 61096.87)
 })
 
@@ -482,6 +523,25 @@ test('2027 travado: teto de 65.909,76, diária de 3.468,93 e variação de −0,
   assert.match(acao.texto, /31\/12\/2026/)
   assert.equal(acao.data, '2026-12-31')
   perto(acao.impactoAnual, 5985)
+})
+
+test('AUD-026: NEGOCIADO abaixo do teto pede PAGAR_ATE, não RENEGOCIAR', () => {
+  const resultado = norte({ anoAlvo: 2027, politicaPreco: 'NEGOCIADO', diariaNegociada: 3000 })
+  const linha = linhaDe(resultado, 2027)
+  perto(linha.bruto, 57000)
+  perto(linha.deltaAnual.custo, -90345)
+  assert.equal(resultado.recomendacoes[0].acao, 'PAGAR_ATE')
+  perto(resultado.recomendacoes[0].impactoAnual, -90345)
+  assert.doesNotMatch(resultado.recomendacoes[0].texto, /sobe\s*-/)
+  assert.match(resultado.recomendacoes[0].texto, /preço travado em R\$\s57\.000,00/)
+})
+
+test('AUD-026: REPASSE em 2027 já no teto pede MANTER', () => {
+  const resultado = norte({ anoAlvo: 2027, politicaPreco: 'REPASSE' })
+  const linha = linhaDe(resultado, 2027)
+  perto(linha.bruto, 65909.76)
+  assert.equal(resultado.recomendacoes[0].acao, 'MANTER')
+  assert.equal(resultado.recomendacoes[0].impactoAnual, 0)
 })
 
 test('2033 travado: teto de 76.292,81, diária de 4.015,41 e variação de +14,73%', () => {

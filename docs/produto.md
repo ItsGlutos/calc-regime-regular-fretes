@@ -42,7 +42,8 @@ Quatro alavancas, em ordem de retorno esperado:
    crédito perdido, e a reforma amplia o valor em jogo de ~9% para ~27% do frete.
 3. **Retenção correta** — IRRF, INSS e SEST/SENAT dependem do tipo de transportador; reter a mais
    gera passivo com o transportador, reter a menos gera passivo com o Fisco.
-4. **Caixa do split payment** — a partir de 2027 o tributo sai do fluxo do transportador e passa a ser
+4. **Caixa do split payment** — em 2027 a adesão é facultativa/gradual; a obrigatoriedade entre
+   empresas deve começar em 2028. Quando ativo, o tributo sai do fluxo do transportador e passa a ser
    segregado no pagamento; quem não se preparar perde prazo e comprovante.
 
 Nenhuma delas é "calcular alíquota". A alíquota é a parte fácil e já está resolvida.

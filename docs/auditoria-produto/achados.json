@@ -1,14 +1,15 @@
 {
-  "rodada": "2026-11-29",
-  "commit": "3c0083e (árvore suja)",
+  "rodada": "2026-11-30",
+  "commit": "d3397b5 (árvore suja: README.md, designs/, docs/auditoria/)",
   "resumo": {
-    "P0": 1,
-    "P1": 12,
-    "P2": 9,
+    "P0": 0,
+    "P1": 0,
+    "P2": 5,
     "P3": 1,
     "bloqueados": 3,
-    "resolvidos": 1,
-    "notaResumo": "P0-P3 contam achados ativos; AUD-010 (P1) está resolvido e contado em resolvidos."
+    "resolvidos": 23,
+    "reabertos": 0,
+    "notaResumo": "Revisão de 30/11: P0 e todos os P1 corrigidos. 23 dos 29 achados resolvidos; abertos AUD-016, 018, 019 (P2), AUD-027, 028 (P2) e AUD-029 (P3). 'bloqueados' = 3 frentes de ambiente: motor Simples (8082), GitHub Actions e suíte Java completa; a prova visual foi feita no navegador in-app e o resto por API/código/teste."
   },
   "achados": [
     {
@@ -16,453 +17,297 @@
       "titulo": "Retenções do CT-e com bases erradas",
       "gravidade": "P0",
       "tipo": "fiscal",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: 1,5% / 11% / 2,5% sobre base cheia; TAC 893,26 e líquido 5.061,74.",
       "evidencia": [
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java",
-          "linha": "58-60",
-          "trecho": "ALIQUOTA_IRRF = 1.50; ALIQUOTA_INSS = 11.00; ALIQUOTA_SEST_SENAT = 2.50"
-        },
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java",
-          "linha": "229-246",
-          "trecho": "retenções aplicadas sobre a base cheia"
-        },
-        {
-          "arquivo": "docs/frete.md",
-          "linha": "322-335",
-          "trecho": "IRRF 1,5% = 89,33; TAC total 893,26; líquido 5.061,74"
-        }
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/RetencaoCteService.java", "linha": "38-51", "trecho": "1,2% PJ; 10% IRRF TAC; 20% INSS/SEST; 11% INSS; 2,5% SEST/SENAT; dispensa R$ 10,00" },
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java", "linha": "215", "trecho": "retencaoCteService.calcular(base, transportador, ...)" },
+        { "arquivo": "src/test/java/br/gov/serpro/rtc/domain/service/frete/RetencaoCteServiceTest.java", "linha": "45-124", "trecho": "6 testes; TDE 71,46; TAC IRRF 0, INSS 131,01, SEST 29,78; MEI/Simples só IRRF" }
       ],
-      "esperado": "TDE IRRF 1,2% (71,46 em 5.955); TAC IRRF pela tabela progressiva sobre 10% do frete (0); INSS 11% sobre 20% (131,01); SEST/SENAT 2,5% sobre 20% (29,78); total 160,79; líquido 5.794,21",
-      "obtido": "TDE 89,33; TAC 89,33 + 655,05 + 148,88 = 893,26; líquido 5.061,74",
+      "esperado": "TDE IRRF 1,2% (71,46 em 5.955); TAC IRRF pela tabela sobre 10% (0); INSS 131,01; SEST/SENAT 29,78; total 160,79; líquido 5.794,21.",
+      "obtido": "Runtime 30/11: TDE 71,46/5.883,54; TAC 160,79/5.794,21; 6 testes Java passam.",
       "impacto": "quanto pagar",
-      "correcao": "Implementar o N5: trocar as constantes, criar a tabela progressiva versionada, separar baseCalculo da base cheia e travar com teste de regressão.",
-      "criterioAceite": "CT-e 5.955,00 TAC: IRRF 0,00, INSS 131,01, SEST 29,78, total 160,79, líquido 5.794,21 (tolerância R$ 0,01); TDE: IRRF 71,46, líquido 5.883,54."
+      "correcao": "Nenhuma; manter o teste de regressão.",
+      "criterioAceite": "CT-e 5.955 TAC: IRRF 0, INSS 131,01, SEST 29,78, total 160,79, líquido 5.794,21; TDE IRRF 71,46/líquido 5.883,54 (tolerância R$ 0,01)."
     },
     {
       "id": "AUD-002",
       "titulo": "Dois liquidoTransportador no CT-e: topo e comparativo divergem",
       "gravidade": "P1",
       "tipo": "calculo",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: topo sem split (5.883,54) e comparativo com split (5.377,36).",
       "evidencia": [
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java",
-          "linha": "251",
-          "trecho": "liquidoTransportador = base - totalRetencoes (sem split)"
-        },
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java",
-          "linha": "500-524",
-          "trecho": "comparativo: liquidoTransportador = base - valorSplit - totalRetencoes"
-        }
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java", "linha": "226", "trecho": "liquidoTransportador = base - totalRetencoes - valorSplit" },
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java", "linha": "538", "trecho": "comparativo usa a mesma fórmula" }
       ],
-      "esperado": "Um único liquidoTransportador, com split e retenções explícitos; desembolsoPagadora separado.",
-      "obtido": "Em 2027/2028 o topo mostra 5.883,54 e o comparativo 5.377,36 para o mesmo CT-e de 5.955,00.",
+      "esperado": "Um único líquido, com split e retenções explícitos; desembolso separado.",
+      "obtido": "Runtime 2027 ATIVO: topo 5.377,36 = comparativo 5.377,36; 2027 AUTO topo 5.883,54 = comparativo 5.883,54.",
       "impacto": "quanto pagar",
-      "correcao": "N5/N6: campo único; caixaFisco e desembolsoPagadora derivados; remover o cálculo duplicado do comparativo.",
-      "criterioAceite": "Nenhum campo liquidoTransportador divergente entre topo e comparativo (tolerância R$ 0,00)."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Nenhum campo liquidoTransportador divergente entre topo e comparativo (R$ 0,00)."
     },
     {
       "id": "AUD-003",
       "titulo": "Split payment tratado como fato em 2027",
       "gravidade": "P1",
       "tipo": "fiscal",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: `splitPayment = ano >= 2027`; docs/frete.md:352 e docs/produto.md:45.",
       "evidencia": [
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java",
-          "linha": "500",
-          "trecho": "final boolean splitPayment = ano >= 2027"
-        },
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java",
-          "linha": "648-651",
-          "trecho": "premissa: split a partir de 2027"
-        },
-        {
-          "arquivo": "docs/frete.md",
-          "linha": "352",
-          "trecho": "a partir de 2027 o split payment segrega o IBS/CBS"
-        },
-        {
-          "arquivo": "docs/produto.md",
-          "linha": "45",
-          "trecho": "a partir de 2027 o tributo sai do fluxo do transportador"
-        }
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java", "linha": "293-316", "trecho": "2026 nunca; AUTO 2028+; ATIVO 2027+; INATIVO desliga" },
+        { "arquivo": "app/norte.js", "linha": "579-620", "trecho": "AUTO 2026/2027 inativos; 2028+ B2B; ATIVO 2027+" }
       ],
-      "esperado": "Split como parâmetro AUTO: 2026 off; 2027 off/facultativo; 2028+ B2B conforme RFB; ATIVO/INATIVO explícitos.",
-      "obtido": "2027 sempre com split; texto de 2027 como data certa.",
+      "esperado": "2027 facultativo, 2028 B2B, 2026 nunca.",
+      "obtido": "Runtime: 2027 AUTO split 0; 2027 ATIVO 506,18; 2028 AUTO 506,18; 2026 ATIVO 0. Texto residual em AUD-013.",
       "impacto": "delta",
-      "correcao": "N6: parametrizar splitPayment, splitDataInicio e splitAbrangencia; não descontar do líquido sem premissa.",
-      "criterioAceite": "2027 AUTO: split.ativo = false e valorSegregado = 0; 2028 B2B AUTO: ativo = true e 506,18 em 5.955,00."
+      "correcao": "Código corrigido; corrigir os textos em AUD-013.",
+      "criterioAceite": "2027 AUTO split.ativo=false/valor 0; 2028 B2B AUTO 506,18; 2026 0."
     },
     {
       "id": "AUD-004",
-      "titulo": "Memória de 2026 afirma que todo o destaque é aproveitado",
+      "titulo": "Memória de 2026 ainda afirma que todo o destaque é aproveitado",
       "gravidade": "P1",
       "tipo": "texto",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: domain.js:480-491 zerava creditoPerdido em 2026; server.js:589-598 imprimia 'Todo o destaque...'. Reaberto em 30/11 e corrigido na revisão: domain.js não zera mais; norte.js usa cargaDestacada − creditoAproveitavel; runtime /api/simular e /api/norte devolvem 665,00.",
       "evidencia": [
-        {
-          "arquivo": "app/domain.js",
-          "linha": "480-491",
-          "trecho": "em 2026 credito = 0 e creditoPerdido = 0"
-        },
-        {
-          "arquivo": "app/server.js",
-          "linha": "589-598",
-          "trecho": "Todo o destaque do documento é aproveitado pelo pagador."
-        }
+        { "arquivo": "app/domain.js", "linha": "593", "trecho": "creditoPerdido = Number(ano) === 2026 ? 0 : ..." },
+        { "arquivo": "app/server.js", "linha": "590-599", "trecho": "passo 'Crédito não aproveitado' = R$ 0,00 e nota 'Todo o destaque do documento é aproveitado pelo pagador.'" },
+        { "arquivo": "app/norte.js", "linha": "809", "trecho": "creditoNaoAproveitado = max(0, creditoPotencial - creditoAproveitavel); em 2026 = 0" }
       ],
-      "esperado": "Em 2026 o destaque de 1% de CBS/IBS é compensado pelo transportador e não é crédito do adquirente; o crédito do ano é ICMS + PIS/COFINS.",
-      "obtido": "A memória diz que todo o destaque é aproveitado, embora 1% (665,00 em 66.500) não seja creditado.",
+      "esperado": "Em 2026, o destaque de 1% (665,00 em 66.500) não é crédito do adquirente; mostrar 665,00 de crédito não aproveitado.",
+      "obtido": "Runtime POST /api/simular 2026: 'Crédito não aproveitado R$ 0,00' e 'Todo o destaque do documento é aproveitado pelo pagador.' O norte separa carga destacada/efetiva, mas creditoNaoAproveitado = 0.",
       "impacto": "delta",
-      "correcao": "Separar destaque do documento de crédito do ano; mostrar creditoNaoAproveitado de 1% em 2026; corrigir o texto em server.js e incluir a tela antiga no N1/N9.",
-      "criterioAceite": "Em 2026 a memória mostra 665,00 de crédito não aproveitado (1% de 66.500) e não usa a frase todo o destaque."
+      "correcao": "Separar destaque do documento de crédito do ano; devolver 665,00 e corrigir a nota.",
+      "criterioAceite": "2026, 66.500: memória e norte mostram 665,00 de crédito não aproveitado e não usam 'todo o destaque' (R$ 0,01)."
     },
     {
       "id": "AUD-005",
       "titulo": "Pagadora Simples/MEI ausente no Node",
       "gravidade": "P1",
       "tipo": "fiscal",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: REGIMES_PAGADORA só tinha NAO_CUMULATIVO/CUMULATIVO.",
       "evidencia": [
-        {
-          "arquivo": "app/domain.js",
-          "linha": "253-270",
-          "trecho": "REGIMES_PAGADORA só tem NAO_CUMULATIVO e CUMULATIVO"
-        },
-        {
-          "arquivo": "app/domain.js",
-          "linha": "316-320",
-          "trecho": "credita ICMS e PIS/COFINS integralmente nos dois regimes"
-        },
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/model/enumeration/RegimePagadora.java",
-          "linha": "11-12",
-          "trecho": "Java já tem REGIME_REGULAR e SIMPLES (sem MEI)"
-        }
+        { "arquivo": "app/domain.js", "linha": "317-355", "trecho": "4 regimes: NAO_CUMULATIVO, CUMULATIVO, SIMPLES, MEI" },
+        { "arquivo": "app/norte.js", "linha": "717-751", "trecho": "creditosDoPagador com regime da pagadora" }
       ],
-      "esperado": "SIMPLES e MEI no Node, com crédito zero (ou o que a lei permitir), aviso e alinhamento com o enum Java.",
-      "obtido": "A pagadora Simples não existe na interface/Node; o crédito de 16,25% é aplicado como se fosse Lucro Real.",
+      "esperado": "SIMPLES e MEI com crédito zero; alinhamento com o Java.",
+      "obtido": "Runtime C11: SIMPLES crédito 0/custo 66.500; MEI pagadora 0/66.500; /api/opcoes devolve os 4.",
       "impacto": "quanto pagar",
-      "correcao": "N7: incluir os regimes, alinhar Node x Java e testar B2B/B2C.",
-      "criterioAceite": "2026, SIMPLES: crédito 0 e custo = 66.500; MEI: 0; B2C: 0."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "2026 SIMPLES/MEI: crédito 0, custo 66.500; B2C 0."
     },
     {
       "id": "AUD-006",
       "titulo": "Crédito integral de ICMS/PIS/COFINS sem proporção de operações tributadas",
       "gravidade": "P1",
       "tipo": "fiscal",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: 100% do destaque em qualquer B2B, sem proporcaoTributada.",
       "evidencia": [
-        {
-          "arquivo": "app/domain.js",
-          "linha": "316-320",
-          "trecho": "icms = 100% do destaque; pisCofins = 100% se não cumulativo"
-        },
-        {
-          "arquivo": "app/server.js",
-          "linha": "150-261",
-          "trecho": "normalizarEntrada não tem proporcaoTributada"
-        }
+        { "arquivo": "app/norte.js", "linha": "753-807", "trecho": "por tributo: min(potencial x proporcao/100, destaque)" },
+        { "arquivo": "app/public/index.html", "linha": "302-307", "trecho": "campo 'Operações tributadas (%)'" }
       ],
-      "esperado": "creditoAproveitavel = soma de min(creditoPotencial_t x proporcaoTributada/100, destaque_t); 0 em B2C.",
-      "obtido": "100% do destaque para qualquer B2B, inclusive operações mistas.",
+      "esperado": "creditoAproveitavel = soma de min(potencial x proporção, destaque); 0 em B2C.",
+      "obtido": "Runtime 2026 50%: ICMS 2.327,50 + PIS/COFINS 3.075,63 = 5.403,13; custo 61.096,87; B2C 0.",
       "impacto": "delta",
-      "correcao": "N7: pedir a proporção, aplicar por tributo e avisar quando < 100%.",
-      "criterioAceite": "Lucro Real 2026, 50%: crédito 5.403,13 e custo 61.096,87 (tolerância R$ 0,02)."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "2026 50%: 5.403,13 e 61.096,87 (R$ 0,02); B2C 0."
     },
     {
       "id": "AUD-007",
       "titulo": "Economia de R$ 7.148,75/mês em 2033 é hipótese, não projeção",
       "gravidade": "P1",
       "tipo": "texto",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: o plano apresentava 7.148,75 como economia sem o lado do transportador.",
       "evidencia": [
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "156-160",
-          "trecho": "se nada mudar, este contrato perde R$ 5.985,00/ano em 2027; em 2033, pague até 76.292,81"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "380",
-          "trecho": "2033 TRAVADO: DeltaCusto = -7.148,75"
-        }
+        { "arquivo": "app/norte.js", "linha": "1326-1345", "trecho": "PAGAR_ATE com 'Hipótese... não um ganho garantido' e receita do transportador -7.148,75/mês" },
+        { "arquivo": "app/norte.js", "linha": "150-157", "trecho": "proveniencia PREMISSA/DERIVADO da recomendação" }
       ],
-      "esperado": "Rotular como PREMISSA/hipótese de negociação; mostrar que, sob preço travado, o líquido do transportador cai de 55.693,75 para 48.545,00; não chamar de economia sem a condição.",
-      "obtido": "O plano apresenta 7.148,75 como economia e o teste de N10 cristaliza o número.",
+      "esperado": "Rotular como hipótese e mostrar os dois lados.",
+      "obtido": "Runtime 2033: impacto -85.785,00/ano para a pagadora; transportador -7.148,75/mês; texto condicionado a 'se o transportador aceitar o preço travado'.",
       "impacto": "quanto pagar",
-      "correcao": "N4/N9: dois lados no cartão; texto 'se o transportador aceitar o preço travado'; teste separa aritmética de cenário.",
-      "criterioAceite": "Nenhuma saída usa economia para 2033 sem hipótese/preço travado; o cartão mostra o efeito no transportador (-7.148,75)."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Nenhuma saída chama 2033 de economia sem hipótese; o cartão mostra a perda do transportador."
     },
     {
       "id": "AUD-008",
-      "titulo": "N7: Presumido 2027 a 7,0% está errado; o correto é 15,5%",
+      "titulo": "Presumido 2027 a 7,0% no plano; o correto é 15,5%",
       "gravidade": "P1",
       "tipo": "calculo",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: N7 dizia 7,0% em 2027; 8,5 p.p. a menos de crédito.",
       "evidencia": [
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "719-727",
-          "trecho": "2026: Real 16,25%; Presumido 7,00%; 2027: Real 15,5%; Presumido 7,0%"
-        },
-        {
-          "arquivo": "app/domain.js",
-          "linha": "316-320",
-          "trecho": "CUMULATIVO credita ICMS (7%) e CBS/IBS (8,5%) em 2027; PIS/COFINS não existe"
-        }
+        { "arquivo": "app/domain.js", "linha": "332-334", "trecho": "CUMULATIVO credita ICMS e CBS/IBS; PIS/COFINS não" },
+        { "arquivo": "app/norte.js", "linha": "744-751", "trecho": "creditosDoPagador com o regime do cenário" },
+        { "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md", "linha": "727", "trecho": "2027 Presumido 15,5% (AUD-008)" }
       ],
-      "esperado": "2027 Presumido = ICMS 7% + CBS/IBS 8,5% = 15,5% (10.307,50 em 66.500); 2026 Presumido = 7,0% (só ICMS).",
-      "obtido": "O aceite do N7 diz 7,0% em 2027, subestimando o crédito em 8,5 p.p. (R$ 5.652,50 em 66.500).",
+      "esperado": "2027 Presumido = ICMS 7% + CBS/IBS 8,5% = 15,5%; crédito 10.307,50; custo 56.192,50.",
+      "obtido": "Runtime CUMULATIVO 2027: 15,5%, 10.307,50, 56.192,50.",
       "impacto": "quanto pagar",
-      "correcao": "Corrigir a linha de aceite para 15,5% e adicionar teste 2027 CUMULATIVO; se a intenção fosse 7%, mudar creditaCbsIbs para false, mas isso contraria a reforma.",
-      "criterioAceite": "2027 CUMULATIVO, 66.500: crédito 10.307,50 (15,5%) e custo 56.192,50."
+      "correcao": "Nenhuma no produto.",
+      "criterioAceite": "2027 CUMULATIVO 66.500: 10.307,50 e 56.192,50."
     },
     {
       "id": "AUD-009",
       "titulo": "Identidade do baseline não fecha com taxasForaBase/desconto",
       "gravidade": "P1",
       "tipo": "calculo",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: a identidade somava só caixaLiquidoTransportador + caixaFisco e errava R$ 50 com taxas 100/desconto 50.",
       "evidencia": [
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "31-56",
-          "trecho": "desembolso = bruto + vale + taxas - desconto; identidade caixaLiquidoTransportador + caixaFisco = desembolso"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "254-275",
-          "trecho": "liquidoTransportador = bruto - retencoes - split; caixaFisco = retencoes + split + das"
-        }
+        { "arquivo": "app/norte.js", "linha": "864-873", "trecho": "terceiros = taxasForaBase - desconto; soma = caixaLiquido + caixaFisco + terceiros" }
       ],
-      "esperado": "Com bruto 66.500, vale 0, taxas 100 e desconto 50, o desembolso é 66.550; a soma caixaLiquidoTransportador + caixaFisco é 66.500 (diferença de R$ 50).",
-      "obtido": "A identidade só vale quando taxas e desconto são zero.",
+      "esperado": "caixaLiquidoTransportador + caixaFisco + terceiros = desembolso.",
+      "obtido": "Runtime taxas 100/desconto 50: desembolso 66.550; soma 66.550; diferença 0,00; fecha.",
       "impacto": "delta",
-      "correcao": "Definir desembolsoBase = bruto + vale para a identidade e tratar taxas/desconto em linhas separadas; ou incluir as taxas no caixa do transportador e o desconto como redução do bruto; testar com valores não nulos.",
-      "criterioAceite": "Identidade caixaLiquidoTransportador + caixaFisco = bruto + vale (tolerância R$ 0,02) com taxas 100 e desconto 50, explicitando a diferença."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Identidade com taxas 100 e desconto 50 fecha na tolerância R$ 0,02."
     },
     {
       "id": "AUD-010",
-      "titulo": "[RESOLVIDO] Reuso de fatorRepasse: o código usa 16,25%, não 17,25%",
+      "titulo": "Reuso de fatorRepasse: o código usa 16,25%, não 17,25%",
       "gravidade": "P1",
       "tipo": "calculo",
       "estado": "resolvido",
+      "resolvidoEm": "2026-11-29",
+      "historico": "Achado da primeira versão de 29/11; reclassificado como resolvido na revisão de 29/11.",
       "evidencia": [
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/FreteProjecaoService.java",
-          "linha": "232-235",
-          "trecho": "totalEfetivo = totalDestacado - CBS - IBS na fase TESTE"
-        },
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/FreteProjecaoService.java",
-          "linha": "260",
-          "trecho": "percentualTotal = percentualDeTotal(totalEfetivo, valorPeriodo)"
-        },
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/api/model/frete/AnoProjecao.java",
-          "linha": "87-91",
-          "trecho": "totalEfetivo após compensações; percentualTotal = carga efetiva"
-        },
-        {
-          "arquivo": "app/server.js",
-          "linha": "1503",
-          "trecho": "carga: ano.percentualTotal (16,25 em 2026)"
-        },
-        {
-          "arquivo": "app/pagador.js",
-          "linha": "55,99",
-          "trecho": "fatorRepasse(16,25, 15,5) = 65.909,76; (16,25, 27) = 76.292,81"
-        },
-        {
-          "arquivo": "docs/frete.md",
-          "linha": "307",
-          "trecho": "carga destacada do exemplo de CT-e (17,25), não o campo percentualTotal"
-        }
+        { "arquivo": "app/norte.js", "linha": "1449-1454", "trecho": "base usa a carga efetiva; 2026 = 16,25%" },
+        { "arquivo": "app/pagador.js", "linha": "55", "trecho": "fatorRepasse(cargaBase, cargaAno)" }
       ],
-      "esperado": "C8/C9 com percentualTotal 16,25%: repasse 65.909,76 (2027) e 76.292,81 (2033); piso = equilíbrio no regular; conflito 0.",
-      "obtido": "Confirmado em 29/11/2026: 66.500 x 0,8375/0,845 = 65.909,76; 66.500 x 0,8375/0,73 = 76.292,81; rodando construirHorizonte com 16,25% o piso = equilíbrio e conflito = 0. O achado anterior usou 17,25% de docs/frete.md:307 (carga destacada), não o campo percentualTotal.",
+      "esperado": "Repasse 65.909,76 / 76.292,81 com 16,25%.",
+      "obtido": "Runtime C8/C9: 65.909,76 e 76.292,81; piso = teto no regular.",
       "impacto": "nenhum",
-      "correcao": "Nenhuma no código. Corrigir a leitura da auditoria: usar percentualTotal (carga efetiva), não a carga destacada do exemplo.",
-      "criterioAceite": "C8/C9 = 65.909,76 / 76.292,81; piso = equilíbrio no regular (tolerância R$ 0,02)."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "C8/C9 = 65.909,76 / 76.292,81."
     },
     {
       "id": "AUD-011",
       "titulo": "cargaTransportador tem duas definições incompatíveis no plano",
       "gravidade": "P1",
       "tipo": "doc",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: doc 08 §1.2 dizia carga = crédito do pagador; N2 dizia o contrário.",
       "evidencia": [
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "134",
-          "trecho": "No regime regular, cargaTransportador = crédito do pagador e os dois preços coincidem"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "362",
-          "trecho": "cargaTransportador é a carga do transportador, não o crédito do pagador"
-        }
+        { "arquivo": "app/norte.js", "linha": "1076-1082", "trecho": "carga do transportador = carga efetiva ou DAS" },
+        { "arquivo": "app/norte.js", "linha": "1191-1198", "trecho": "precoPiso pela carga; precoTeto pelo crédito" }
       ],
-      "esperado": "Uma definição única: carga do transportador (ICMS/PIS/COFINS/CBS/IBS ou DAS), independente do regime da pagadora.",
-      "obtido": "Para Lucro Presumido 2026, a carga do transportador é 16,25% e o crédito do pagador é 7,00%, logo precoPiso diferente de precoTeto, contrariando a linha 134.",
+      "esperado": "Uma definição: carga do transportador no piso; crédito no teto.",
+      "obtido": "Produto usa a definição correta; o doc 08 §1.2 mantém a frase antiga (AUD-029).",
       "impacto": "quanto pagar",
-      "correcao": "Remover a igualdade da linha 134; definir cargaTransportador como campo do baseline e explicar que só coincide com o crédito do pagador no Lucro Real B2B.",
-      "criterioAceite": "Presumido 2026: precoPiso com 16,25% e precoTeto com 7,00%, com os dois valores abertos no teste."
+      "correcao": "Nenhuma no produto; corrigir o doc 08.",
+      "criterioAceite": "Presumido 2026: piso pela carga 16,25% e teto pelo crédito 7% não coincidem."
     },
     {
       "id": "AUD-012",
-      "titulo": "AUTONOMO_MEI deriva para TAC e retém INSS/SEST de MEI",
+      "titulo": "O MEI continua sem escolha na UI e o perfil Autônomo/MEI ainda retém como TAC",
       "gravidade": "P1",
       "tipo": "fiscal",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: AUTONOMO_MEI derivava TAC e retinha INSS/SEST; a API agora aceita MEI, mas a UI não. Corrigido na revisão: seletor tipoTransportador na UI, opções por perfil e envio no baseline; MEI 798,00 e TAC 2.728,25.",
       "evidencia": [
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "524-529",
-          "trecho": "AUTONOMO_MEI -> TAC, com aviso 'MEI é PJ'"
-        },
-        {
-          "arquivo": "app/domain.js",
-          "linha": "117-134",
-          "trecho": "perfil AUTONOMO_MEI mistura autônomo PF e MEI PJ"
-        }
+        { "arquivo": "app/norte.js", "linha": "230-246", "trecho": "TIPO_PADRAO.AUTONOMO_MEI = TAC; compatibilidade TAC/MEI" },
+        { "arquivo": "app/norte.js", "linha": "404-423", "trecho": "default TAC + aviso 'MEI é PJ — escolha o tipo MEI'" },
+        { "arquivo": "app/public/index.html", "linha": "294-307", "trecho": "não há campo tipoTransportador; só o perfil #regime" },
+        { "arquivo": "app/public/app.js", "linha": "680-699", "trecho": "carregarNorte não envia tipoTransportador" }
       ],
-      "esperado": "MEI é PJ: IRRF 1,2%, sem INSS/SEST; autônomo PF (TAC): IRRF progressivo + INSS + SEST.",
-      "obtido": "O default TAC aplica INSS/SEST a um MEI; em 5.955,00 isso retém 160,79 a mais.",
+      "esperado": "MEI → IRRF 1,2%, sem INSS/SEST; TAC → INSS/SEST; escolha explícita na tela.",
+      "obtido": "API: MEI 798,00; TAC 2.728,25. UI: só TAC por default; o usuário não consegue escolher MEI. Diferença 1.930,25 em 66.500.",
       "impacto": "quanto pagar",
-      "correcao": "Separar AUTONOMO e MEI no perfil ou tornar tipoTransportador obrigatório; não derivar TAC do perfil combinado; teste.",
-      "criterioAceite": "AUTONOMO_MEI + MEI: IRRF 1,2%, sem INSS/SEST; AUTONOMO_MEI + TAC: INSS/SEST; mensagem de escolha."
+      "correcao": "Adicionar o seletor tipoTransportador na UI e enviá-lo; tornar obrigatório em AUTONOMO_MEI ou separar perfis.",
+      "criterioAceite": "Perfil Autônomo/MEI oferece TAC e MEI; MEI 798,00; TAC 2.728,25 (R$ 0,01)."
     },
     {
       "id": "AUD-013",
-      "titulo": "Textos de promessa persistem e o N11 não cobre app.js/legado/docs",
+      "titulo": "docs/frete.md e docs/produto.md ainda afirmam que o split começa em 2027",
       "gravidade": "P1",
       "tipo": "texto",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: index.html:404, index.html:324, app.js:697, legado:202, docs/frete.md:352, docs/produto.md:45. As telas app/public foram limpas; a documentação não. Corrigida na revisão: 2027 facultativo/gradual, 2028 B2B, tabela com o cenário ATIVO e busca C21 limpa.",
       "evidencia": [
-        {
-          "arquivo": "app/public/index.html",
-          "linha": "404",
-          "trecho": "Compare o custo real"
-        },
-        {
-          "arquivo": "app/public/index.html",
-          "linha": "324",
-          "trecho": "valores calculados pelo motor oficial"
-        },
-        {
-          "arquivo": "app/public/app.js",
-          "linha": "697",
-          "trecho": "footerCalc = 'LC 214/2025 · motor oficial · base ...'"
-        },
-        {
-          "arquivo": "app/public/legado/index.html",
-          "linha": "202",
-          "trecho": "ano a partir de 2027, o crédito é apurado pelo Motor do Simples"
-        },
-        {
-          "arquivo": "docs/frete.md",
-          "linha": "352",
-          "trecho": "a partir de 2027 o split payment segrega"
-        },
-        {
-          "arquivo": "docs/produto.md",
-          "linha": "45",
-          "trecho": "a partir de 2027 o tributo sai do fluxo do transportador"
-        }
+        { "arquivo": "docs/frete.md", "linha": "356", "trecho": "a partir de 2027 o split payment segrega o IBS/CBS no pagamento" },
+        { "arquivo": "docs/frete.md", "linha": "348", "trecho": "tabela do CT-e: 2027 com split 506,18" },
+        { "arquivo": "docs/produto.md", "linha": "45", "trecho": "a partir de 2027 o tributo sai do fluxo do transportador" },
+        { "arquivo": "docs/frete.md", "linha": "848", "trecho": "O split deixou de ser 'a partir de 2027' e virou parâmetro (contradição)" },
+        { "arquivo": "docs/frete.md", "linha": "997", "trecho": "ainda contém 'custo real' entre aspas; linha 1006 afirma zero ocorrências" }
       ],
-      "esperado": "Custo estimado depois do crédito; rodapé com CBS/IBS oficial e ICMS/PIS/COFINS/crédito/retenções/split como premissas; não substitui a apuração fiscal; remover a partir de 2027.",
-      "obtido": "Os textos continuam; o N11 cita só index.html e app/README.md, e o rodapé é reescrito em app.js:697.",
-      "impacto": "quanto pagar",
-      "correcao": "N11 deve incluir app/public/app.js:691/697/701, app/public/legado/index.html, docs/frete.md:352 e docs/produto.md:45; teste de UI que busca os termos proibidos.",
-      "criterioAceite": "Busca em app/public/** e docs de produto sem custo real, crédito garantido e split a partir de 2027; rodapé contém não substitui a apuração fiscal."
+      "esperado": "2027 facultativo/gradual, 2028 B2B; nenhum texto de produto trata 2027 como data certa; C21 sem os termos.",
+      "obtido": "Runtime 2027 AUTO split 0; os documentos dizem 2027 com split 506,18; o próprio doc se contradiz.",
+      "impacto": "delta",
+      "correcao": "Corrigir docs/frete.md:356/348 e docs/produto.md:45; reescrever o changelog sem repetir 'custo real'; ajustar a alegação de zero ocorrências.",
+      "criterioAceite": "Busca sem 'custo real', 'crédito garantido' e 'split a partir de 2027'; nenhuma frase afirma split obrigatório em 2027; 2027 AUTO 0 e ATIVO 506,18."
     },
     {
       "id": "AUD-014",
       "titulo": "liquidoTransportador já significa depois do DAS em app/perfis.js",
       "gravidade": "P1",
       "tipo": "ux",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: perfis.js:549 usava liquidoTransportador = bruto - das; o norte usava antes do DAS.",
       "evidencia": [
-        {
-          "arquivo": "app/perfis.js",
-          "linha": "549",
-          "trecho": "liquidoTransportador: das === null ? null : arredondar(bruto - das)"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "206",
-          "trecho": "no novo contrato, liquidoTransportador é antes do DAS e caixaLiquidoTransportador é depois"
-        }
+        { "arquivo": "app/perfis.js", "linha": "580-583", "trecho": "liquidoAposDas = bruto - das (comentário AUD-014)" },
+        { "arquivo": "app/norte.js", "linha": "859", "trecho": "liquidoTransportador = bruto - retencoes - split (antes do DAS)" }
       ],
-      "esperado": "Um nome por conceito; migração explícita da UI/API.",
-      "obtido": "O mesmo nome passa a significar antes do DAS no novo contrato; a tela atual pode mostrar o valor antigo ou o novo sem aviso.",
+      "esperado": "Um nome por conceito.",
+      "obtido": "Renomeado para liquidoAposDas; documentado em docs/frete.md:727-728.",
       "impacto": "quanto pagar",
-      "correcao": "Renomear o campo atual para liquidoAposDas ou versionar o contrato; manter liquidoTransportador = antes do DAS e caixaLiquidoTransportador = depois; teste de compatibilidade.",
-      "criterioAceite": "Nenhum payload tem liquidoTransportador com duas semânticas; teste compara o campo antigo e o novo em um perfil Simples."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Nenhum payload tem liquidoTransportador com duas semânticas."
     },
     {
       "id": "AUD-015",
-      "titulo": "Cobertura de teste do frete é zero e o contrato só imprime",
+      "titulo": "Cobertura de teste do frete era zero; o contrato só imprimia",
       "gravidade": "P2",
       "tipo": "teste",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: teste-api-frete.mjs só imprimia; não havia app tests, app.yml nem teste Java de frete.",
       "evidencia": [
-        {
-          "arquivo": "scripts/teste-api-frete.mjs",
-          "linha": "1-182",
-          "trecho": "apenas console.log; não há assert nem process.exitCode"
-        },
-        {
-          "arquivo": "app/package.json",
-          "linha": "1-13",
-          "trecho": "scripts só tem start"
-        },
-        {
-          "arquivo": ".github/workflows/",
-          "linha": "1",
-          "trecho": "não existe app.yml"
-        },
-        {
-          "arquivo": "src/test/java/",
-          "linha": "0",
-          "trecho": "nenhuma classe de Frete/Cte"
-        }
+        { "arquivo": "app/package.json", "linha": "9", "trecho": "\"test\": \"node --test\"" },
+        { "arquivo": "scripts/teste-api-frete.mjs", "linha": "2,178-210", "trecho": "assert e process.exitCode = 1" },
+        { "arquivo": ".github/workflows/app.yml", "linha": "15-28", "trecho": "job roda node --test em push/PR" },
+        { "arquivo": "src/test/java/br/gov/serpro/rtc/domain/service/frete/RetencaoCteServiceTest.java", "linha": "45-124", "trecho": "6 testes" }
       ],
-      "esperado": "N10: asserções, node --test, CtePagamentoServiceTest e CI Node.",
-      "obtido": "Nenhuma asserção; os erros de retenção/split não falham.",
+      "esperado": "Asserções, node --test, teste Java e CI.",
+      "obtido": "90 testes Node/0 falhas; 6 Java/0 falhas; contrato 10 asserções/exit 0.",
       "impacto": "delta",
-      "correcao": "N10: começar pelos testes de C1/C2/C8/C9/C13/C14/C15.",
-      "criterioAceite": "node --test com pelo menos 15 testes; teste-api-frete.mjs sai 1 com valor alterado; CI app.yml roda em push/PR."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "node --test ≥ 15 testes; contrato sai 1 com valor alterado; CI app.yml em push/PR."
     },
     {
       "id": "AUD-016",
-      "titulo": "Perfil salvo não guarda ano, regime da pagadora nem política de preço",
+      "titulo": "O cenário salvo continua sem ano, regime da pagadora, tipo de transportador, proporção e política",
       "gravidade": "P2",
       "tipo": "dados",
-      "estado": "confirmado",
+      "estado": "reaberto",
+      "reabertoEm": "2026-11-30",
+      "historico": "Em 29/11: app.js:1168-1181 salvava só nome, diária, UFs, perfil, veículo, dias, PGDAS, DAS e B2B/B2C.",
       "evidencia": [
-        {
-          "arquivo": "app/public/app.js",
-          "linha": "1168-1181",
-          "trecho": "corpo do salvarCenario sem ano, regimePagadora, tipoTransportador, proporcaoTributada, politicaPreco ou splitPayment"
-        },
-        {
-          "arquivo": "app/perfis.js",
-          "linha": "244-372",
-          "trecho": "normalizarPerfil não tem esses campos"
-        }
+        { "arquivo": "app/public/app.js", "linha": "1360-1373", "trecho": "corpo de salvarCenario sem anoReferencia/regimePagadora/tipoTransportador/proporcaoTributada/politicaPreco/diariaNegociada/splitPayment" },
+        { "arquivo": "app/perfis.js", "linha": "248-371", "trecho": "normalizarPerfil não tem os sete campos" },
+        { "arquivo": "app/perfis-store.js", "linha": "18", "trecho": "VERSAO = 1" }
       ],
-      "esperado": "N11: salvar anoReferencia, regimePagadora, tipoTransportador, proporcaoTributada, politicaPreco, diariaNegociada e splitPayment.",
-      "obtido": "Salva só nome, diária, UFs, perfil, veículo, modo de dias, PGDAS, DAS e B2B/B2C.",
+      "esperado": "Salvar 2027/CUMULATIVO/TAC/50%/REPASSE e reabrir igual.",
+      "obtido": "normalizarPerfil com os sete campos devolve só os antigos; nenhum é preservado.",
       "impacto": "quanto pagar",
-      "correcao": "N11: versão 2 do perfis.json com migração e leitura dos campos.",
+      "correcao": "Versão 2 do perfis.json com migração; incluir os campos no normalizarPerfil/resumo e no salvarCenario.",
       "criterioAceite": "Salvar 2027/CUMULATIVO/TAC/50%/REPASSE e reabrir com os cinco campos iguais."
     },
     {
@@ -470,197 +315,231 @@
       "titulo": "Node e Java divergem na carga de 2026 (16,25% x 17,25%)",
       "gravidade": "P2",
       "tipo": "doc",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: server.js:1135 usava 16,25% e CtePagamentoService.java:199/ docs/frete.md:307 usavam 17,25%, sem adjetivo.",
       "evidencia": [
-        {
-          "arquivo": "app/server.js",
-          "linha": "1135",
-          "trecho": "carga = arredondar(proj.totalEfetivo) = 16,25%"
-        },
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/domain/service/frete/CtePagamentoService.java",
-          "linha": "199",
-          "trecho": "totalTributos = 17,25%"
-        },
-        {
-          "arquivo": "docs/frete.md",
-          "linha": "307",
-          "trecho": "total 1.027,25 = 17,25%"
-        }
+        { "arquivo": "app/norte.js", "linha": "914-917", "trecho": "cargaDestacadaPct 17,25 e cargaEfetivaPct 16,25" },
+        { "arquivo": "docs/frete.md", "linha": "123,707-708", "trecho": "seção 'Carga destacada x carga efetiva'" },
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/api/model/frete/CtePagamentoOutput.java", "linha": "114-118", "trecho": "tributos embutidos no documento (visão do CT-e)" }
       ],
-      "esperado": "Rotular carga efetiva (16,25%) e carga destacada (17,25%) em toda a interface; usar a mesma base no valor pago.",
-      "obtido": "Duas cargas sem adjetivo em telas diferentes.",
+      "esperado": "Adjetivar as duas cargas.",
+      "obtido": "API devolve as duas; docs explica; CT-e descreve a carga do documento.",
       "impacto": "baseline",
-      "correcao": "N9: adjetivar e testar a correspondência.",
-      "criterioAceite": "Todo campo de carga tem efetiva ou destacada; teste mapeia 16,25/17,25."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Todo campo de carga tem 'efetiva' ou 'destacada'."
     },
     {
       "id": "AUD-018",
-      "titulo": "UTEIS_SABADO não alerta a EC 141/2026",
+      "titulo": "UTEIS_SABADO continua sem alerta/bloqueio da EC 141/2026",
       "gravidade": "P2",
       "tipo": "ux",
-      "estado": "confirmado",
+      "estado": "reaberto",
+      "reabertoEm": "2026-11-30",
+      "historico": "Em 29/11: perfis.js:807-814 só alertava FIXO > 26.",
       "evidencia": [
-        {
-          "arquivo": "app/perfis.js",
-          "linha": "42-47",
-          "trecho": "descrição do 6x1 em extinção"
-        },
-        {
-          "arquivo": "app/perfis.js",
-          "linha": "807-814",
-          "trecho": "só alerta FIXO > 26; não há alerta para UTEIS_SABADO nem virada em 16/12/2026"
-        }
+        { "arquivo": "app/perfis.js", "linha": "826-869", "trecho": "montarAlertas só trata FIXO > 26 e faturamento MEI; sem UTEIS_SABADO/data" },
+        { "arquivo": "app/perfis.js", "linha": "42-47", "trecho": "descrição cita EC 141, mas não gera alerta" }
       ],
-      "esperado": "A partir de 16/12/2026, alertar/bloquear o modo para motorista empregado; manter livre para autônomo/MEI com confirmação.",
-      "obtido": "O modo 6x1 é aceito sem alerta.",
+      "esperado": "A partir de 16/12/2026, alertar/bloquear 6x1 para PJ; autônomo/MEI com confirmação.",
+      "obtido": "Runtime UTEIS_SABADO 2027: 304 dias e nenhum alerta da EC 141.",
       "impacto": "delta",
-      "correcao": "N3: incluir o alerta em montarAlertas e testar a data.",
-      "criterioAceite": "UTEIS_SABADO + PJ + data >= 16/12/2026 gera alerta; autônomo/MEI pede confirmação."
+      "correcao": "Incluir a condição em montarAlertas e testar as datas.",
+      "criterioAceite": "UTEIS_SABADO + PJ + data ≥ 16/12/2026 → alerta; autônomo/MEI → confirmação."
     },
     {
       "id": "AUD-019",
-      "titulo": "docs/perfis.md erra o mínimo de dias de fevereiro/2026",
+      "titulo": "docs/perfis.md continua errando o mínimo de fevereiro/2026",
       "gravidade": "P2",
       "tipo": "doc",
-      "estado": "confirmado",
+      "estado": "reaberto",
+      "reabertoEm": "2026-11-30",
+      "historico": "Em 29/11: docs/perfis.md:41-42 dizia mínimo 19 em fevereiro e novembro.",
       "evidencia": [
-        {
-          "arquivo": "docs/perfis.md",
-          "linha": "41-42",
-          "trecho": "mínimo de 19 em fevereiro e novembro"
-        },
-        {
-          "arquivo": "app/perfis.js",
-          "linha": "386-424",
-          "trecho": "calendarioDoAno(2026, UTEIS) dá fevereiro 20 e novembro 19"
-        }
+        { "arquivo": "docs/perfis.md", "linha": "41-42", "trecho": "mínimo de 19 em fevereiro e novembro" },
+        { "arquivo": "app/perfis.test.js", "linha": "1", "trecho": "teste: fevereiro/2026 tem 20 dias úteis" }
       ],
-      "esperado": "Mínimo de 19 em novembro; fevereiro tem 20 no modo UTEIS (19 no UTEIS_EFETIVOS, por causa do Carnaval).",
-      "obtido": "A frase atribui 19 a fevereiro no modo padrão.",
+      "esperado": "Mínimo 19 em novembro; fevereiro 20 em UTEIS (19 em UTEIS_EFETIVOS).",
+      "obtido": "calendarioDoAno(2026, UTEIS): fevereiro 20, novembro 19; a frase atribui 19 a fevereiro.",
       "impacto": "nenhum",
       "correcao": "Corrigir a frase e citar o modo.",
-      "criterioAceite": "A frase bate com diasNoMes(2026,2,UTEIS) = 20."
+      "criterioAceite": "A frase bate com diasNoMes(2026, 2, UTEIS) = 20."
     },
     {
       "id": "AUD-020",
       "titulo": "desembolsoTotal já existe e o plano cria desembolsoPagadora",
       "gravidade": "P2",
       "tipo": "ux",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: CtePagamentoOutput.java:99-103 tinha desembolsoTotal; o plano criava desembolsoPagadora.",
       "evidencia": [
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/api/model/frete/CtePagamentoOutput.java",
-          "linha": "99-103",
-          "trecho": "desembolsoTotal = base + vale"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "558",
-          "trecho": "desembolsoPagadora = base + valePedagio"
-        }
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/api/model/frete/CtePagamentoOutput.java", "linha": "102-103", "trecho": "só desembolsoTotal" }
       ],
-      "esperado": "Um único campo ou renomeação explícita.",
-      "obtido": "Dois nomes para o mesmo valor.",
+      "esperado": "Um único campo.",
+      "obtido": "Não há desembolsoPagadora em src/main/java.",
       "impacto": "quanto pagar",
-      "correcao": "Reutilizar desembolsoTotal ou renomear com migração; documentar no N5.",
-      "criterioAceite": "Um único campo de desembolso no payload; teste de igualdade."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Um único campo de desembolso no payload."
     },
     {
       "id": "AUD-021",
       "titulo": "Série normalizada troca 885.500 por 798.000 sem versionar",
       "gravidade": "P2",
       "tipo": "ux",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: perfis.js:572-601 usava o calendário real; o plano trocava por 798.000 sem separar.",
       "evidencia": [
-        {
-          "arquivo": "app/perfis.js",
-          "linha": "572-601",
-          "trecho": "série anual usa calendário real; 2026 = 885.500"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "403-407",
-          "trecho": "totalAnoNormalizado = diaria x dias x 12 = 798.000; totalAnoCalendario separado"
-        }
+        { "arquivo": "app/norte.js", "linha": "1600-1610", "trecho": "totalAnoNormalizado e totalAnoCalendario separados" },
+        { "arquivo": "docs/frete.md", "linha": "784-808", "trecho": "tabela 2026/2027 com os dois totais" }
       ],
-      "esperado": "Duas visões explícitas (normalizada e calendário real), com o headline no normalizado e o calendário à vista; sem substituir o número antigo em silêncio.",
-      "obtido": "O plano não define versionamento de rota/UI; a diferença de 87.500 é calendário e pode ser lida como tributo.",
+      "esperado": "Duas visões explícitas.",
+      "obtido": "API: 2026 798.000/885.500; 2027 798.000/892.500; a UI não exibe os dois totais (resíduo de UI).",
       "impacto": "delta",
-      "correcao": "N3: manter calendario e normalizado no payload, rotular e testar a soma; não trocar o campo bruto atual sem aviso.",
-      "criterioAceite": "2026 tem 798.000 normalizado e 885.500 calendário, ambos visíveis; a diferença de 87.500 é rotulada calendário."
+      "correcao": "Nenhuma no contrato; opcional expor os totais na UI.",
+      "criterioAceite": "2026 tem 798.000 e 885.500; a diferença é rotulada calendário."
     },
     {
       "id": "AUD-022",
-      "titulo": "N4 (Simples 2033) não é verificável e depende de 2% x 0%",
+      "titulo": "N4 (Simples 2033) não era verificável e dependia de 2% x 0%",
       "gravidade": "P2",
       "tipo": "teste",
-      "estado": "suspeito",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: o plano só dizia 'gap > 0' e dependia da alíquota do Simples.",
       "evidencia": [
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "496",
-          "trecho": "Simples/DAS 2033 com dasTotal=12 e insumos=60: precoPiso > precoTeto, gap > 0"
-        },
-        {
-          "arquivo": "app/perfis.js",
-          "linha": "442-445",
-          "trecho": "Simples/DAS sem PGDAS usa ref = 2%"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "707",
-          "trecho": "N7: SIMPLES/MEI creditoAproveitavel = 0"
-        }
+        { "arquivo": "app/norte.js", "linha": "1179-1198", "trecho": "piso por DAS e insumos" },
+        { "arquivo": "docs/frete.md", "linha": "837-839", "trecho": "piso 73.176,91; teto 67.857,14; gap 5.319,77" }
       ],
-      "esperado": "Números abertos para precoPiso, precoTeto e gap, com a regra de crédito fixada.",
-      "obtido": "O plano só diz > 0; com crédito 0 e DAS 12% o piso pode ficar acima do teto; com 2% o sinal pode inverter.",
+      "esperado": "Números abertos e regra de crédito fixada.",
+      "obtido": "Runtime SIMPLES_DAS 2033, DAS 12%, insumos 60: piso 73.176,91; teto 67.857,14; gap 5.319,77; TROCAR_REGIME.",
       "impacto": "quanto pagar",
-      "correcao": "Fixar a alíquota do Simples no teste e publicar os três valores; alinhar creditoDoAno ao N7.",
-      "criterioAceite": "Teste com dasTotal=12, insumos=60, crédito 0: piso, teto e gap numéricos e gap > 0; repetir com 2% e mostrar o efeito."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Teste com DAS 12% e insumos 60: piso, teto e gap numéricos; gap > 0."
     },
     {
       "id": "AUD-023",
       "titulo": "RetencaoCte.fundamento vs baseLegal: duplicidade de texto legal",
       "gravidade": "P2",
       "tipo": "doc",
-      "estado": "confirmado",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: RetencaoCte.java:37-41 tinha fundamento; o plano criava baseLegal.",
       "evidencia": [
-        {
-          "arquivo": "src/main/java/br/gov/serpro/rtc/api/model/frete/RetencaoCte.java",
-          "linha": "37-41",
-          "trecho": "campo fundamento"
-        },
-        {
-          "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md",
-          "linha": "547",
-          "trecho": "novo campo baseLegal"
-        }
+        { "arquivo": "src/main/java/br/gov/serpro/rtc/api/model/frete/RetencaoCte.java", "linha": "40-41", "trecho": "só fundamento" }
       ],
-      "esperado": "Um campo legal único, com a norma e o artigo.",
-      "obtido": "O plano adiciona baseLegal sem dizer o que fazer com fundamento.",
+      "esperado": "Um campo legal único.",
+      "obtido": "Não há baseLegal em src/main/java.",
       "impacto": "nenhum",
-      "correcao": "Mapear baseLegal para fundamento ou renomear com migração.",
-      "criterioAceite": "Um único campo legal no payload; teste de conteúdo."
+      "correcao": "Nenhuma.",
+      "criterioAceite": "Um único campo legal no payload."
     },
     {
       "id": "AUD-024",
       "titulo": "docs/produto.md ainda fala em 31 itens fixos",
       "gravidade": "P3",
       "tipo": "doc",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Em 29/11: docs/produto.md:54 dizia 31 itens; o endpoint podia divergir.",
+      "evidencia": [
+        { "arquivo": "docs/produto.md", "linha": "54", "trecho": "31 itens: 9 prontos, 6 parciais, 16 ausentes" },
+        { "arquivo": "scripts/teste-api-frete.mjs", "linha": "216", "trecho": "GET /produto: total 31, prontos 9, parciais 6, faltantes 16" }
+      ],
+      "esperado": "Doc = endpoint.",
+      "obtido": "31/9/6/16 no endpoint e no doc.",
+      "impacto": "nenhum",
+      "correcao": "Nenhuma.",
+      "criterioAceite": "O número do doc = GET /produto."
+    },
+    {
+      "id": "AUD-025",
+      "titulo": "A tela do Norte contamina o baseline com os dias do ano selecionado; 'pague até' sai R$ 3.468,94 acima em 2027",
+      "gravidade": "P0",
+      "tipo": "calculo",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Corrigido em 30/11: perfis.js expõe base.calendario de 2026; app.js usa 19 dias em novembro e mostra os 20 de 2027 no aviso; navegador com Hoje 55.693,75, Cenário 56.192,50, ΔCusto +498,75 e 'pague até' 65.909,76.",
+      "evidencia": [
+        { "arquivo": "app/public/app.js", "linha": "672-700", "trecho": "carregarNorte fixa ano 2026, mas usa dias: mesRef.dias do ano selecionado" },
+        { "arquivo": "docs/frete.md", "linha": "951", "trecho": "aceita hero +R$ 525,00 para novembro/2027 com 20 dias" },
+        { "arquivo": "docs/frete.md", "linha": "776", "trecho": "aceita 2027 travado +498,75 com 19 dias (contradição)" }
+      ],
+      "esperado": "Baseline 2026 com 19 dias: 55.693,75; ΔCusto 2027 +498,75; precoTeto 65.909,76.",
+      "obtido": "UI: baseline 2026 com 20 dias = 58.625,00; ΔCusto +525,00; precoTeto 69.378,70. Conta: 70.000 x 16,25% = 11.375; 70.000 - 11.375 = 58.625; 58.625/0,845 = 69.378,70. Correto: 55.693,75/0,845 = 65.909,76; diferença 3.468,94/mês.",
+      "impacto": "baseline e quanto pagar",
+      "correcao": "Calcular os dias do baseline pelo calendário de 2026 (ou por dias normalizados fixos); usar os dias do ano selecionado só como diasCalendario/aviso; corrigir o aceite de docs/frete.md:951.",
+      "criterioAceite": "Novembro/2027 na tela: Hoje 55.693,75; ΔCusto +498,75; pague até 65.909,76 (3.468,93/dia) até 31/12/2026 (R$ 0,02)."
+    },
+    {
+      "id": "AUD-026",
+      "titulo": "A recomendação compara o teto com o preço do baseline, não com o preço do cenário; REPASSE e NEGOCIADO erram ação/impacto",
+      "gravidade": "P1",
+      "tipo": "calculo",
+      "estado": "resolvido",
+      "resolvidoEm": "2026-11-30",
+      "historico": "Corrigido em 30/11: recomendar usa cenario.bruto como preço atual; NEGOCIADO 2027 (57.000) → PAGAR_ATE/−90.345,00, REPASSE (65.909,76) → MANTER, TRAVADO → RENEGOCIAR/+5.985,00, sem 'sobe −'.",
+      "evidencia": [
+        { "arquivo": "app/norte.js", "linha": "1243", "trecho": "const precoAtual = base.bruto" },
+        { "arquivo": "app/norte.js", "linha": "1313-1326", "trecho": "compara be.precoTeto com base.bruto; RENEGOCIAR/PAGAR_ATE usam deltaAnual.custo" }
+      ],
+      "esperado": "Comparar com cenario.bruto; NEGOCIADO abaixo do teto mantém/paga até o teto; REPASSE no teto mantém.",
+      "obtido": "NEGOCIADO 2027 a 57.000: recomendação RENEGOCIAR 65.909,76, impacto -90.345,00/ano, texto 'sobe -R$ 90.345,00/ano'. REPASSE 2027 a 65.909,76: RENEGOCIAR 65.909,76, impacto 0, texto 'sobe R$ 0,00/ano'. TRAVADO 2027 correto.",
+      "impacto": "quanto pagar",
+      "correcao": "Usar cenario.bruto como preço atual e calcular o impacto da diferença até o teto; testar REPASSE e NEGOCIADO.",
+      "criterioAceite": "NEGOCIADO 57.000 → ação coerente e impacto não negativo; REPASSE 65.909,76 → MANTER; TRAVADO 2027 → RENEGOCIAR 65.909,76/+5.985,00; nenhum 'sobe -R$'."
+    },
+    {
+      "id": "AUD-027",
+      "titulo": "A UI não mostra a premissa de diária/dias e rotula o custo apenas como Lei/Referência",
+      "gravidade": "P2",
+      "tipo": "texto",
       "estado": "confirmado",
       "evidencia": [
-        {
-          "arquivo": "docs/produto.md",
-          "linha": "54",
-          "trecho": "31 itens (9 prontos, 6 parciais, 16 ausentes)"
-        }
+        { "arquivo": "app/norte.js", "linha": "1093", "trecho": "premissa: PREMISSA_OPERACIONAL (certeza PREMISSA, fonte CONTRATO)" },
+        { "arquivo": "app/public/app.js", "linha": "720-723", "trecho": "selo(linhaNorte) lê linha.certeza, não linha.premissa" },
+        { "arquivo": "app/public/app.js", "linha": "840-846", "trecho": "bloco lista custo, crédito, retenções, split e preço-teto; não lista a premissa de diária/dias" }
       ],
-      "esperado": "Atualizar os números ou dizer que são calculados.",
-      "obtido": "O documento pode divergir do endpoint.",
+      "esperado": "Custo mostra Lei/Referência + Premissa; bloco lista 'Diária e dias' como PREMISSA.",
+      "obtido": "Custo 2026 aparece como 'Lei' e 2027+ como 'Referência'; a premissa fica só no payload.",
+      "impacto": "baseline",
+      "correcao": "Adicionar a premissa ao bloco e/ou compor o selo do custo.",
+      "criterioAceite": "Tela mostra selo Premissa para diária/dias e a fonte CONTRATO."
+    },
+    {
+      "id": "AUD-028",
+      "titulo": "A UI não coleta insumos; no Simples/DAS o piso e o gap não são calculados e a recomendação vira PAGAR_ATE",
+      "gravidade": "P2",
+      "tipo": "calculo",
+      "estado": "confirmado",
+      "evidencia": [
+        { "arquivo": "app/public/index.html", "linha": "294-337", "trecho": "não há campo insumos; só regime da pagadora, proporção e DAS" },
+        { "arquivo": "app/public/app.js", "linha": "680-699", "trecho": "carregarNorte não envia insumos" },
+        { "arquivo": "app/norte.js", "linha": "1179-1190", "trecho": "piso do Simples exige dasTotal e insumos" }
+      ],
+      "esperado": "Coletar insumos e mostrar piso/gap no Simples/DAS.",
+      "obtido": "Sem insumos: piso/gap nulos e PAGAR_ATE 67.857,14. Com insumos 60: piso 73.176,91, gap 5.319,77 e TROCAR_REGIME.",
+      "impacto": "quanto pagar",
+      "correcao": "Expor insumos no formulário e enviar em baseline; mostrar o gap/TROCAR_REGIME.",
+      "criterioAceite": "Simples/DAS 2033, DAS 12%, insumos 60% pela tela: piso 73.176,91; teto 67.857,14; gap 5.319,77; TROCAR_REGIME."
+    },
+    {
+      "id": "AUD-029",
+      "titulo": "Documentação residual: contagem de testes, status do N6 e frase antiga do doc 08",
+      "gravidade": "P3",
+      "tipo": "doc",
+      "estado": "confirmado",
+      "evidencia": [
+        { "arquivo": "docs/frete.md", "linha": "749", "trecho": "61 testes Node no total (hoje 90)" },
+        { "arquivo": "docs/frete.md", "linha": "763,782", "trecho": "ATIVO 'fica para o N6' / 'O split payment fica para o N6', mas o N6 está implementado" },
+        { "arquivo": "docs/especialista-custos-transportes/08-norte-diferenca-do-frete-e-plano-de-mudancas.md", "linha": "134", "trecho": "cargaTransportador = crédito do pagador (o produto usa carga efetiva no piso e crédito no teto)" }
+      ],
+      "esperado": "Documentação alinhada ao código e à contagem atual.",
+      "obtido": "Contagem 61, status antigo do N6 e frase do doc 08 que o produto não segue.",
       "impacto": "nenhum",
-      "correcao": "Rodar o endpoint e atualizar; ou remover o número fixo.",
-      "criterioAceite": "O número do documento = GET /api/calculadora/frete/produto (total/prontos/parciais/faltantes)."
+      "correcao": "Atualizar a contagem para 90, remover 'fica para o N6' e corrigir/marcar a frase do doc 08.",
+      "criterioAceite": "Contagem = node --test; nenhuma menção a 'fica para o N6'; doc 08 não afirma a igualdade como regra."
     }
   ]
 }

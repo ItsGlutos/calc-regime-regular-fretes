@@ -36,7 +36,16 @@ import {
   ufPorSigla,
 } from './domain.js'
 import { construirHorizonte } from './pagador.js'
-import { BaselineInvalidoError, construirNorte, normalizarBaseline, normalizarCenario } from './norte.js'
+import {
+  BaselineInvalidoError,
+  TIPOS_TRANSPORTADOR,
+  TIPOS_TRANSPORTADOR_ROTULOS,
+  construirNorte,
+  normalizarBaseline,
+  normalizarCenario,
+  tipoTransportadorPadraoDoPerfil,
+  tiposTransportadorDoPerfil,
+} from './norte.js'
 import {
   ANOS_PERFIL,
   LIMITES,
@@ -593,9 +602,11 @@ function montarMemoria({
     nota:
       dados.tipoOperacao === 'B2C'
         ? 'Todo o destaque fica no custo: em B2C não há crédito para o adquirente.'
-        : avaliacao.creditoPerdido > 0
-          ? 'Parte do CBS/IBS destacado fica no custo: o transportador não transfere esse crédito.'
-          : 'Todo o destaque do documento é aproveitado pelo pagador.',
+        : Number(dados.ano) === 2026
+          ? 'O CBS/IBS de 1,00% da fase de teste é compensado pelo transportador e não gera crédito ao adquirente (art. 348 da LC 214/2025). O crédito do ano é ICMS + PIS/COFINS.'
+          : avaliacao.creditoPerdido > 0
+            ? 'Parte do CBS/IBS destacado fica no custo: o transportador não transfere esse crédito.'
+            : 'Todo o destaque do documento é aproveitado pelo pagador.',
   })
 
   if (creditoIcms > 0 || creditoPisCofins > 0) {
@@ -2017,9 +2028,15 @@ async function opcoes() {
     perfis: PERFIS.map((perfil) => ({
       ...perfil,
       faixa: faixaTexto(perfil),
+      tiposTransportador: tiposTransportadorDoPerfil(perfil.id),
+      tipoTransportadorPadrao: tipoTransportadorPadraoDoPerfil(perfil.id),
     })),
     regimes: REGIMES,
     regimesPagadora: REGIMES_PAGADORA,
+    tiposTransportador: TIPOS_TRANSPORTADOR.map((id) => ({
+      id,
+      rotulo: TIPOS_TRANSPORTADOR_ROTULOS[id],
+    })),
     tiposOperacao: TIPOS_OPERACAO,
     atividadesSimples: ATIVIDADES_SIMPLES,
     modosDias: MODOS_DIAS,

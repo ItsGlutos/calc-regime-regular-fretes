@@ -342,7 +342,7 @@ Retenção de IRRF inferior a R$ 10,00 também é dispensada.
 
 O comparativo congela o valor do documento para isolar o efeito das alíquotas e do split payment:
 
-| Ano | ICMS | PIS/COFINS | CBS | IBS | Total | % | Split payment |
+| Ano | ICMS | PIS/COFINS | CBS | IBS | Total | % | Split payment (cenário `ATIVO`) |
 |---|---|---|---|---|---|---|---|
 | 2026 | 416,85 | 550,84 | 53,60 | 5,96 | 1.027,25 | 17,25% | — |
 | 2027 | 416,85 | 0,00 | 500,22 | 5,96 | 923,03 | 15,50% | 506,18 |
@@ -353,9 +353,10 @@ Duas leituras importantes:
 
 - **2027 é ano de queda** na carga embutida (17,25% → 15,50%), porque o PIS/COFINS de 9,25% sai e a
   CBS entra em 8,40%, enquanto o ICMS segue cheio;
-- a partir de 2027 o **split payment** segrega o IBS/CBS no pagamento: o valor sai do líquido do
-  transportador e é recolhido pela pagadora, o que muda o caixa das duas pontas mesmo quando a carga
-  total não muda.
+- em 2027 o **split payment** é facultativo/gradual; a obrigatoriedade entre empresas deve começar em
+  2028 (RFB). Quando ativo, segrega o IBS/CBS no pagamento: o valor sai do líquido do transportador e
+  é recolhido pela pagadora, o que muda o caixa das duas pontas mesmo quando a carga total não muda.
+  Por isso a coluna de 2027 acima é o cenário `ATIVO`, não o padrão `AUTO` (que deixa 2027 sem split).
 
 ### Conferência do documento
 
@@ -743,10 +744,15 @@ Baseline 2026, 3.500,00/dia, 19 dias, SP → BA, regime regular, TDE, Lucro Real
 | Caixa do Fisco | 798,00 |
 | Soma (65.702,00 + 798,00) | 66.500,00 |
 
+Em 2026 o `creditoNaoAproveitado` é **665,00**: é o CBS/IBS de 1% da fase de teste, que aparece no
+CT-e e é compensado pelo transportador, mas não vira crédito do adquirente (AUD-004). O crédito do ano
+continua 10.806,25 (ICMS + PIS/COFINS) e o custo líquido, 55.693,75.
+
 No modo `INFORMADO`, a fatura de 5.955,00 (ICMS 416,85 + PIS 98,26 + COFINS 452,58; crédito 967,69; IRRF
 71,46) reproduz o custo líquido de **4.987,31**, o líquido de **5.883,54** e o desembolso de **5.955,00**.
 
-As contas estão travadas em `app/norte.test.js` e `app/retencoes.test.js` (61 testes Node no total).
+As contas estão travadas em `app/norte.test.js`, `app/retencoes.test.js`, `app/domain.test.js` e
+`app/perfis.test.js` (95 testes Node no total).
 
 ### A série de deltas (N2)
 
@@ -759,8 +765,8 @@ A mesma rota devolve `serie[]` de 2026 a 2033. O cenário é o **mesmo serviço*
 | `NEGOCIADO` | `diariaNegociada × dias` |
 
 Parâmetros do cenário: `politicaPreco`, `diariaNegociada`, `proporcaoTributada` (0–100, padrão 100),
-`creditoDisponivel` (padrão `true`), `incluirRetencoes` (padrão `true`) e `splitPayment` (`AUTO` ou
-`INATIVO`; `ATIVO` fica para o N6).
+`creditoDisponivel` (padrão `true`), `incluirRetencoes` (padrão `true`) e `splitPayment` (`AUTO`,
+`ATIVO` ou `INATIVO`; o `ATIVO` simula a adesão facultativa em 2027).
 
 Cada linha traz `delta.custo`, `delta.caixa`, `delta.credito`, os percentuais sobre o baseline,
 `delta.transportador` e `delta.fisco`. A identidade é testada linha a linha:
@@ -779,7 +785,7 @@ Aceite (3.500/dia, 19 dias, SP → BA, regular, TDE, Lucro Real, B2B):
 | 2033 | repasse | 76.292,81 | 0,00 | +9.792,81 | +9.792,81 |
 
 A série é sempre de 2026 a 2033, com `ehBaseline: true` na linha do ano-base. O `baseline` continua
-voltando junto na resposta. O split payment fica para o N6.
+voltando junto na resposta; o split payment é parâmetro de cada linha (N6).
 
 ### Série mensal e anual normalizada (N3)
 
@@ -826,6 +832,12 @@ As ações são `PAGAR_ATE`, `RENEGOCIAR`, `PROVISIONAR_CAIXA`, `TROCAR_REGIME`,
 `CONFERIR_DOCUMENTO`, todas com `valor`, `unidade`, `data`, `texto`, `impactoAnual` e `condicao`.
 `TROCAR_REGIME` aparece quando o piso do transportador fica acima do teto da pagadora: aí o texto diz
 “não há faixa de acordo” e abre o gap.
+
+A ação de preço compara o teto com o preço que o cenário **efetivamente paga** (`cenario.bruto`), não
+com o preço do baseline (AUD-026). Por isso: `NEGOCIADO` abaixo do teto recebe `PAGAR_ATE` (há espaço
+até o teto sem passar do custo de hoje); `REPASSE` já no teto recebe `MANTER`; `TRAVADO` acima do teto
+recebe `RENEGOCIAR`. O `impactoAnual` é sempre contra o custo de hoje, e o texto não diz “sobe” quando
+o custo cai.
 
 Aceite (19 dias, 3.500/dia, regular, Lucro Real, B2B, preço travado):
 
@@ -932,7 +944,7 @@ A página inicial passou a ser **Diferença vs. hoje**, não o custo absoluto:
 | Elemento | Conteúdo | Fonte |
 |---|---|---|
 | `#heroLabel` | “Diferença vs. hoje · {mês} de {ano}” | `anos[].delta` |
-| `#heroValue` | `+R$ 525,00` ou `−R$ 7.525,00` | `delta.custo` |
+| `#heroValue` | `+R$ 498,75` ou `−R$ 7.148,75` | `delta.custo` |
 | `#heroMeta` | “Hoje R$ … · Cenário R$ … · {dias} úteis” | baseline + linha |
 | `#deltaCusto` / `#deltaCaixa` / `#deltaCredito` | os três deltas, com sinal | `delta.*` |
 | `#recomendacao` | ação com valor e data | `recomendacoes[]` |
@@ -944,13 +956,15 @@ próprios. A recomendação usa o primeiro item de `recomendacoes[]`; se o texto
 prefixa “Até {data}”.
 
 A navegação “Calculadora” virou “Norte” (as 4 abas continuam). O formulário ganhou
-`regimePagadora` com os quatro regimes e o campo “Operações tributadas (%)”, que também alimenta o
-cálculo antigo (`/api/perfis/calcular`). O rodapé passou a dizer “não substitui a apuração fiscal” e
-o Comparador deixou de tratar o valor como definitivo.
+`tipoTransportador` (TDE/TAC/Simples/MEI, filtrado pelo perfil; o MEI deixa de ser obrigado a reter
+como TAC), `regimePagadora` com os quatro regimes e o campo “Operações tributadas (%)”, que também
+alimenta o cálculo antigo (`/api/perfis/calcular`). O rodapé passou a dizer “não substitui a apuração
+fiscal” e o Comparador deixou de tratar o valor como definitivo.
 
-Aceite (novembro/2027, 3.500/dia, 20 dias, Lucro Real): hero `+R$ 525,00`; caixa `R$ 0,00`;
-crédito `−R$ 525,00`; recomendação com “até” e “31/12/2026”; 8 barras e 8 linhas na série. Em 2033:
-hero `−R$ 7.525,00` e recomendação `PAGAR_ATE` com “2033-01-01”. Nenhuma tela promete resultado
+Aceite (novembro/2027, 3.500/dia, Lucro Real, baseline de 2026 com 19 dias): hero `+R$ 498,75`;
+caixa `R$ 0,00`; crédito `−R$ 498,75`; recomendação com “até” e `31/12/2026`. O cenário usa 19 dias
+para comparar o mesmo serviço; os 20 dias úteis de novembro/2027 aparecem no aviso. Em 2033:
+hero `−R$ 7.148,75` e recomendação `PAGAR_ATE` com “2033-01-01”. Nenhuma tela promete resultado
 definitivo, crédito assegurado nem split obrigatório em 2027.
 
 ### Proveniência e selos de certeza (N9)
@@ -994,7 +1008,7 @@ a fonte e a nota.
 A varredura de `app/public/**`, `app/public/legado/**`, `docs/frete.md`, `docs/produto.md` e `README`
 removeu as promessas que a apuração não sustenta:
 
-- o título do legado deixou de dizer “custo real”; agora é “custo do frete pós-crédito”;
+- o título do legado deixou de prometer custo definitivo; agora é “custo do frete pós-crédito”;
 - “cálculo real” no Simples virou “cálculo pelo PGDAS” (é o cálculo com as alíquotas informadas, não
   uma apuração definitiva);
 - “motor oficial” passou a “motor de CBS/IBS” ou “CBS/IBS pelo motor” onde o texto podia sugerir que

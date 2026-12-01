@@ -6,6 +6,7 @@ import {
   PERFIS,
   REGIMES_PAGADORA,
   TABELA_TRANSICAO,
+  avaliarCredito,
   perfilPorId,
   regimePagadoraPorId,
   creditosDoPagador,
@@ -48,6 +49,19 @@ test('2026: crédito é ICMS + PIS/COFINS (16,25%) e o destaque de 1% não entra
   perto(resultado.icms, 7)
   perto(resultado.pisCofins, 9.25)
   perto(resultado.cbsIbs, 0)
+})
+
+test('AUD-004: em 2026 o destaque de 1% é crédito não aproveitado, não zero', () => {
+  const avaliacao = avaliarCredito({
+    valorFrete: 66500,
+    perfil: perfilRegular,
+    destaque: 665,
+    tipoOperacao: 'B2B',
+    ano: 2026,
+  })
+  perto(avaliacao.credito, 0)
+  perto(avaliacao.creditoPerdido, 665)
+  perto(avaliacao.custoLiquido, 66500)
 })
 
 test('2027: ICMS + CBS/IBS (15,5%), sem PIS/COFINS', () => {

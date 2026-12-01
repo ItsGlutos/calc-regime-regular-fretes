@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { calendarioDoAno, diasNoMes, normalizarPerfil } from './perfis.js'
+import { calcularPerfil, calendarioDoAno, diasNoMes, normalizarPerfil } from './perfis.js'
 
 test('novembro/2026 tem 19 dias úteis', () => {
   assert.equal(diasNoMes(2026, 11, 'UTEIS'), 19)
@@ -31,6 +31,36 @@ test('a soma dos meses equivale ao total do ano', () => {
   const calendario = calendarioDoAno(2026, 'UTEIS')
   const soma = calendario.meses.reduce((total, mes) => total + mes.dias, 0)
   assert.equal(soma, calendario.totalDias)
+})
+
+test('AUD-025: a base 2026 tem calendário próprio mesmo com anoReferencia 2027', () => {
+  const perfil = normalizarPerfil({
+    nome: 'Carreta SP-BA',
+    diaria: 3500,
+    ufOrigem: 'SP',
+    ufDestino: 'BA',
+    perfil: 'REGIME_REGULAR',
+    modoDias: 'UTEIS',
+  })
+  const taxas = {
+    versaoBaseDados: 'teste',
+    porAno: new Map([
+      [2026, { ano: 2026, icms: 7, pis: 1.65, cofins: 7.6, cbs: 0.9, ibs: 0.1 }],
+      [2027, { ano: 2027, icms: 7, pis: 0, cofins: 0, cbs: 8.4, ibs: 0.1 }],
+    ]),
+  }
+  const resultado = calcularPerfil({
+    perfil,
+    taxas,
+    regimePagadora: 'NAO_CUMULATIVO',
+    anoReferencia: 2027,
+    mesReferencia: 11,
+  })
+  const novembroBase = resultado.base.calendario.meses.find((mes) => mes.mes === 11)
+  const novembro2027 = resultado.meses.find((mes) => mes.mes === 11)
+  assert.equal(resultado.base.ano, 2026)
+  assert.equal(novembroBase.dias, 19)
+  assert.equal(novembro2027.dias, 20)
 })
 
 test('perfil válido recebe os campos normalizados', () => {

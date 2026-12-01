@@ -245,6 +245,24 @@ const COMPATIBILIDADE = {
   AUTONOMO_MEI: ['TAC', 'MEI'],
 }
 
+/** Rótulos do tipo de transportador na tela (AUD-012). */
+export const TIPOS_TRANSPORTADOR_ROTULOS = Object.freeze({
+  TDE: 'TDE — empresa (PJ)',
+  TAC: 'TAC — autônomo (PF)',
+  SIMPLES: 'Simples Nacional (PJ)',
+  MEI: 'MEI (PJ)',
+})
+
+/** Tipos aceitos para um perfil; a UI oferece só estes (AUD-012). */
+export function tiposTransportadorDoPerfil(perfilId) {
+  return COMPATIBILIDADE[perfilId] ?? []
+}
+
+/** Tipo derivado quando o usuário não escolhe explicitamente. */
+export function tipoTransportadorPadraoDoPerfil(perfilId) {
+  return TIPO_PADRAO[perfilId] ?? 'TDE'
+}
+
 export class BaselineInvalidoError extends Error {
   constructor(campo, mensagem) {
     super(mensagem)
@@ -806,7 +824,10 @@ export function calcularBaseline({
     creditoAproveitavel = arredondar(soma)
   }
   creditoAproveitavel = Math.max(0, Math.min(creditoAproveitavel, bruto))
-  const creditoNaoAproveitado = arredondar(Math.max(0, creditoPotencial - creditoAproveitavel))
+  // Compara com o destaque do DOCUMENTO, não com o potencial efetivo: em 2026 o
+  // 1% de teste aparece no CT-e e não vira crédito (AUD-004). Nos demais anos os
+  // dois coincidem.
+  const creditoNaoAproveitado = arredondar(Math.max(0, cargaDestacada - creditoAproveitavel))
   const creditoPct = bruto > 0 ? quatro((creditoAproveitavel / bruto) * 100) : 0
   const custoLiq = arredondar(bruto - creditoAproveitavel)
 
@@ -1240,7 +1261,10 @@ export function calcularBreakEven({ baseline, base, cenario, ano }) {
  */
 export function recomendar({ baseline, base, cenario, ano, breakEven: be, delta, deltaAnual, split }) {
   const acoes = []
-  const precoAtual = base.bruto
+  // A ação de preço compara o teto com o preço que o cenário efetivamente paga
+  // (AUD-026). Usar `base.bruto` fazia REPASSE e NEGOCIADO receberem a ação do
+  // cenário travado, com impacto e texto errados.
+  const precoAtual = cenario.bruto
   const acrescentar = (acao, campos) => {
     acoes.push({
       id: `R${acoes.length + 1}`,
@@ -1289,6 +1313,12 @@ export function recomendar({ baseline, base, cenario, ano, breakEven: be, delta,
   const semFaixa = be.gap !== null && be.gap > 0.005
   const custoNeutro = Math.abs(deltaAnual.custo) <= 0.005
   const caixaEntra = deltaAnual.caixa > 0.005
+  const efeitoNoCusto =
+    deltaAnual.custo > 0.005
+      ? `sobe ${moeda(deltaAnual.custo)}/ano`
+      : deltaAnual.custo < -0.005
+        ? `cai ${moeda(Math.abs(deltaAnual.custo))}/ano`
+        : 'não muda'
 
   if (semFaixa) {
     acrescentar('TROCAR_REGIME', {
@@ -1318,8 +1348,8 @@ export function recomendar({ baseline, base, cenario, ano, breakEven: be, delta,
       data: prazo,
       texto:
         `Ação: renegocie para até ${moeda(be.precoTeto)} (${moeda(be.diariaTeto)}/dia) até ` +
-        `${dataBr(prazo)}. Acima disso, seu custo líquido em ${ano} sobe ` +
-        `${moeda(deltaAnual.custo)}/ano.`,
+        `${dataBr(prazo)}. No preço atual de ${moeda(precoAtual)}, seu custo líquido em ${ano} ` +
+        `${efeitoNoCusto} contra o custo de hoje.`,
       impactoAnual: deltaAnual.custo,
       condicao: 'se o preço não mudar',
     })
@@ -1337,9 +1367,9 @@ export function recomendar({ baseline, base, cenario, ano, breakEven: be, delta,
       texto:
         `Ação: pague até ${moeda(be.precoTeto)} (${moeda(be.diariaTeto)}/dia) a partir de ${be.data} ` +
         'sem aumentar seu custo. ' +
-        `Hipótese: com o preço travado em ${moeda(precoAtual)}, seu custo cai ` +
-        `${moeda(Math.abs(deltaAnual.custo))}/ano; ${ladoTransportador} — é divisão de ganho, ` +
-        'não um ganho garantido.',
+        `Hipótese: com o preço travado em ${moeda(precoAtual)}, seu custo ${efeitoNoCusto} contra ` +
+        'o de hoje; ' +
+        `${ladoTransportador} — é divisão de ganho, não um ganho garantido.`,
       impactoAnual: deltaAnual.custo,
       condicao: 'se o transportador aceitar o preço travado',
     })
