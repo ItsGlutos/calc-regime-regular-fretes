@@ -11,8 +11,10 @@ cd site
 npm ci
 npm run dev      # http://127.0.0.1:5173
 npm run build    # gera dist/
-npm run preview  # serve dist/ na base configurada
 ```
+
+Para conferir o build com a base `/frete-liquido/`, sirva `dist/` a partir de um diretório
+`frete-liquido/` (o preview do Vite 8 não aplica a base). O workflow do Pages é a verificação final.
 
 ## Base e URL
 

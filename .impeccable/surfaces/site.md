@@ -38,7 +38,7 @@ demonstração.
 
 ## Unresolved
 
-- Nome definitivo do repositório: `frete-liquido` (renomeação no GitHub é ação do responsável).
+- Repositório renomeado para `frete-liquido` em 02/12/2026; a base do Pages é derivada do nome ativo.
 - Não há versão pública hospedada do app; a página diz isso explicitamente.
 
 ## Direction contract

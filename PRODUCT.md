@@ -59,7 +59,7 @@ teto do crédito é o destaque; a diferença entre regimes é o que a planilha n
 ## Brand Commitments
 
 - Nome do produto: **Frete Líquido** (mantido por decisão do responsável em 02/12/2026).
-- O repositório será renomeado para `frete-liquido`; o produto, o app e a documentação mantêm o nome.
+- O repositório foi renomeado para `frete-liquido`; o produto, o app e a documentação mantêm o nome.
 - Tema escuro estabelecido em `DESIGN.md`: grafite, prata e magma; Sora, IBM Plex Sans e IBM Plex Mono;
   fios de 1 px; dados retangulares; um único acento.
 - A vitrine fala português do Brasil, no registro operacional do produto.
