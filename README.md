@@ -137,7 +137,17 @@ o teto do crédito; apenas o Simples/DAS sem PGDAS e o autônomo/MEI usam faixa 
 ```
 
 Interface local: `http://127.0.0.1:5180` · site do projeto:
-<https://itsglutos.github.io/calc-regime-regular-fretes/>
+<https://itsglutos.github.io/frete-liquido/>
+
+O site é uma vitrine em **React 19 + Vite** (`site/`), publicada pelo workflow do Pages. A folha de
+conferência da página inicial recalcula o exemplo de 2027 no cliente (R$ 1.000,00, SP → BA) e mostra o
+crédito e o líquido das três transportadoras; o cálculo completo continua nos motores locais.
+
+```bash
+cd site
+npm ci
+npm run dev
+```
 
 Detalhes e API em [app/README.md](app/README.md) · arquitetura em [ARCHITECTURE.md](ARCHITECTURE.md) · sistema visual em [DESIGN.md](DESIGN.md) · auditoria e correções propostas em [docs/auditoria-design.md](docs/auditoria-design.md).
 
@@ -162,7 +172,7 @@ A consolidação em software instalável começou pela interface: a calculadora 
 custo líquido é a tela principal, e o comparador, o horizonte 2025–2033 e a memória
 de cálculo ficam em abas secundárias. O projeto está em [desktop/](desktop/README.md).
 
-**Baixar**: [Frete Líquido desktop 0.1.0](https://github.com/ItsGlutos/calc-regime-regular-fretes/releases)
+**Baixar**: [Frete Líquido desktop 0.1.0](https://github.com/ItsGlutos/frete-liquido/releases)
 — executável único para Windows x64, autocontido (não exige .NET instalado).
 
 - **.NET 8 + Avalonia 11** (XAML/C#): roda no Windows hoje e no Linux na fase
